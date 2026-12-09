@@ -6,7 +6,9 @@ import { useSettings, updateSettings } from '../store.js'
 export function Materials({ pattern, params }) {
   const items = [
     pattern.gaugeText,
-    `Aproximadamente ${pattern.meters} m de hilo`,
+    ...(pattern.colors
+      ? pattern.colors.map((c) => `Hilo ${c.name}: unos ${c.meters} m`)
+      : [`Aproximadamente ${pattern.meters} m de hilo`]),
     'Aguja lanera (de punta roma) para coser y esconder hebras',
     'Marcador de puntos',
   ]
@@ -55,7 +57,9 @@ function ChartBlock({ chart, active, onSelect }) {
       <div className="chart-box">
         <Chart chart={chart} active={active} onSelect={onSelect} />
       </div>
-      {chart.type === 'profile' ? (
+      {chart.type === 'pixel' ? (
+        <p className="hint">{chart.technique === 'c2c' ? 'Cada cuadrito es un bloque. Toca un cuadrito para ver su diagonal.' : 'Cada cuadrito es un punto bajo. Los números marcan las filas y de qué lado empiezan. Toca un cuadrito para ver su fila.'}</p>
+      ) : chart.type === 'profile' ? (
         <p className="hint">Cada franja es una vuelta vista de lado: cuanto más ancha, más puntos tiene. La línea punteada es una vuelta por la hebra de atrás.</p>
       ) : (
         <Legend />
@@ -109,10 +113,10 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
           {sec.size && <p className="hint">Mide aproximadamente {sec.size}</p>}
           {sec.intro && <p className="intro">{sec.intro}</p>}
           {sec.chart && (
-            <details className="sec-chart" open={sec.rows.some((r) => r.id === active)}>
-              <summary>Ver diagrama</summary>
+            <div className="sec-chart">
+              <p className="eyebrow">Diagrama</p>
               <ChartBlock chart={sec.chart} active={active} onSelect={onSelect} />
-            </details>
+            </div>
           )}
           <ol className="rows">
             {groupRows(sec.rows).map((g) => {

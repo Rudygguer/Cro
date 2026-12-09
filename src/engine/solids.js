@@ -142,7 +142,20 @@ export function solidPattern({ title, profile, gauge, start = 6, quantum = 6, cl
 
 // ---------- Siluetas ----------
 
+const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
+
 export const profiles = {
+  /** Pera: ancha abajo, cuello estrecho y punta redondeada. */
+  pear(w, h) {
+    const a = w / 2
+    const b = h / 2
+    return joinProfile([{ points: sample((t) => {
+      const th = Math.PI * t
+      const u = (1 - Math.cos(th)) / 2
+      const k = 1 - 0.38 * smooth((u - 0.3) / 0.45)
+      return [a * Math.sin(th) * k, -b * Math.cos(th)]
+    }) }])
+  },
   sphere(d) {
     const a = d / 2
     return joinProfile([{ points: sample((t) => [a * Math.sin(Math.PI * t), -a * Math.cos(Math.PI * t)]) }])

@@ -233,5 +233,27 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--azul); bord
 .key-row .btn { flex: none; }
 
 .sec-chart { margin: 0.5rem 0; }
-.sec-chart summary { cursor: pointer; color: var(--azul); font-weight: 600; padding: 0.4rem 0; min-height: 44px; display: flex; align-items: center; }
 .assembly li { margin: 0.5rem 0; }
+
+/* ---------- Pixel art ---------- */
+.pixel .panel { margin-bottom: 1rem; }
+.pixel-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+.seg { display: inline-flex; border: 1px solid var(--borde); border-radius: 999px; overflow: hidden; }
+.seg.wrap { flex-wrap: wrap; border-radius: 12px; }
+.seg button { border: 0; background: #fff; padding: 0.55rem 0.9rem; min-height: 44px; font: inherit; cursor: pointer; color: var(--texto); }
+.seg button + button { border-left: 1px solid var(--borde); }
+.seg button.on { background: var(--azul); color: #fff; }
+.swatches { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; align-items: center; }
+.swatch { display: flex; align-items: center; gap: 0.3rem; border: 2px solid var(--borde); border-radius: 999px; padding: 0.1rem 0.3rem 0.1rem 0.1rem; background: #fff; }
+.swatch.on { border-color: var(--vino); }
+.swatch > button { display: flex; align-items: center; gap: 0.4rem; border: 0; background: none; font: inherit; padding: 0.35rem 0.5rem; min-height: 40px; cursor: pointer; color: var(--texto); }
+.swatch .dot { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.25); flex: none; }
+.swatch-edit { display: flex; align-items: center; gap: 0.2rem; }
+.swatch-edit select, .add-color { font: inherit; padding: 0.35rem; border-radius: 8px; border: 1px solid var(--borde); min-height: 40px; background: #fff; }
+.swatch-edit .x { border: 0; background: var(--vino-claro); color: var(--vino); border-radius: 50%; width: 30px; height: 30px; font-size: 1.1rem; cursor: pointer; }
+.pixel-editor { width: 100%; overflow: auto; }
+.pixel-editor canvas { display: block; margin: 0 auto; touch-action: none; border: 1px solid var(--borde); cursor: crosshair; }
+.pixel-more { margin-top: 0.75rem; border-top: 1px solid var(--borde); padding-top: 0.25rem; }
+.pixel-more summary { cursor: pointer; color: var(--azul); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.file-btn { display: inline-flex; align-items: center; margin-bottom: 0.5rem; cursor: pointer; }
+.pixel-chart { max-height: 80vh; }

@@ -2,7 +2,8 @@
 import * as flat from './flat.js'
 import { solidPattern, profiles } from './solids.js'
 import * as extra from './extra.js'
-import { MODELS, assemble, optionalParts } from './assembler.js'
+import { MODELS, assemble, combine, optionalParts } from './assembler.js'
+import { pixelPattern, PIXEL_DEFAULT } from './pixel.js'
 import { describeGauge, yarnMeters, perCm } from './gauge.js'
 
 /** Ajusta un diámetro para que su vuelta tenga un múltiplo de 6 puntos. */
@@ -37,10 +38,38 @@ export const SHAPES = [
     build: (p, g) => flat.circle({ diameter: p.diameter, gauge: g }),
   },
   {
-    id: 'hexagono', category: 'planas', name: 'Hexágono', icon: 'hexagon',
-    description: 'Seis lados. Se pueden unir varios para hacer mantas o pelotas.',
-    params: [num('diameter', 'Ancho', 6)],
-    build: (p, g) => flat.circle({ diameter: p.diameter, gauge: g, hexagon: true }),
+    id: 'hexagono', category: 'planas', name: 'Hexágono y polígonos', icon: 'hexagon',
+    description: 'Hexágono, pentágono u octágono. Se unen varios para mantas o pelotas.',
+    params: [
+      select('sides', 'Lados', 6, [{ value: 5, label: '5 lados (pentágono)' }, { value: 6, label: '6 lados (hexágono)' }, { value: 8, label: '8 lados (octágono)' }]),
+      num('diameter', 'Ancho', 6),
+    ],
+    build: (p, g) => flat.circle({ diameter: p.diameter, gauge: g, hexagon: true, sides: Number(p.sides) || 6 }),
+  },
+  {
+    id: 'semicirculo', category: 'planas', name: 'Medio círculo', icon: 'half',
+    description: 'Arcoíris, abanicos, orejas planas y caparazones.',
+    params: [num('diameter', 'Ancho', 8)],
+    build: (p, g) => flat.semicircle({ diameter: p.diameter, gauge: g }),
+  },
+  {
+    id: 'aro', category: 'planas', name: 'Aro plano', icon: 'ring',
+    description: 'Un anillo con agujero: marcos, coronas, ruedas y portavasos calados.',
+    params: [num('diameter', 'Diámetro total', 8, { min: 2 }), num('hole', 'Agujero del medio', 3, { min: 0.5 })],
+    validate: (p) => (p.hole >= p.diameter - 0.5 ? 'El agujero tiene que ser más chico que el diámetro total.' : null),
+    build: (p, g) => flat.flatRing({ diameter: p.diameter, hole: p.hole, gauge: g }),
+  },
+  {
+    id: 'rombo', category: 'planas', name: 'Rombo', icon: 'diamond',
+    description: 'Diamantes, cometas, escamas y detalles de ropa.',
+    params: [num('width', 'Ancho', 6), num('height', 'Alto', 8)],
+    build: (p, g) => flat.rhombus({ width: p.width, height: p.height, gauge: g }),
+  },
+  {
+    id: 'corazon-plano', category: 'planas', name: 'Corazón plano', icon: 'heart',
+    description: 'Aplique para ropa, tarjetas y cojines.',
+    params: [num('width', 'Ancho', 7, { min: 3 })],
+    build: (p, g) => flat.flatHeart({ width: p.width, gauge: g }),
   },
   {
     id: 'ovalo', category: 'planas', name: 'Óvalo', icon: 'oval',
@@ -181,6 +210,98 @@ export const SHAPES = [
     build: (p, g) => extra.donut({ diameter: p.diameter, thickness: p.thickness, gauge: g }),
   },
   {
+    id: 'pera', category: '3d', name: 'Pera', icon: 'pear',
+    description: 'Peras, calabacines, muñecos tipo bolo y botellitas.',
+    params: [num('width', 'Ancho', 6), num('height', 'Alto', 8)],
+    validate: (p) => (p.height < p.width ? 'El alto tiene que ser mayor que el ancho.' : null),
+    build: (p, g) => solidPattern({ title: 'Pera', profile: profiles.pear(p.width, p.height), gauge: g }),
+  },
+  {
+    id: 'hongo', category: '3d', name: 'Hongo', icon: 'mushroom',
+    description: 'Seta de tres piezas: sombrero, tapa de abajo y tallo.',
+    params: [num('diameter', 'Ancho del sombrero', 7, { min: 3 })],
+    build: (p, g) => composite(g, {
+      title: 'Hongo',
+      size: `Medida aproximada: ${p.diameter} cm de ancho × ${Math.round(p.diameter * 9.5) / 10} cm de alto.`,
+      parts: [
+        { id: 'sombrero', title: 'Sombrero', shape: 'cupula', color: 'En rojo, si quieres el clásico con puntitos blancos.', params: { diameter: p.diameter, depth: p.diameter * 0.45 } },
+        { id: 'tapa', title: 'Tapa de abajo', shape: 'circulo', color: 'En blanco o beige.', params: { diameter: p.diameter * 0.95 } },
+        { id: 'tallo', title: 'Tallo', shape: 'tubo', color: 'En blanco o beige.', params: { diameter: p.diameter * 0.42, length: p.diameter * 0.55, start: 'plano', end: 'abierto' } },
+      ],
+      assembly: [
+        'Sombrero: rellénalo y cose la tapa de abajo a su borde, punto por punto.',
+        'Tallo: rellénalo bien y cóselo en el centro de la tapa de abajo.',
+        'Si quieres, cose círculos blancos pequeños o borda puntitos sobre el sombrero.',
+      ],
+    }),
+  },
+  {
+    id: 'fresa', category: '3d', name: 'Fresa', icon: 'strawberry',
+    description: 'Fresa rellena con su coronita de hojas.',
+    params: [num('width', 'Ancho', 5, { min: 2.5 })],
+    build: (p, g) => composite(g, {
+      title: 'Fresa',
+      size: `Medida aproximada: ${p.width} cm de ancho × ${Math.round(p.width * 12) / 10} cm de alto.`,
+      parts: [
+        { id: 'fruta', title: 'Fruta', shape: 'gota', color: 'En rojo.', params: { width: p.width, height: p.width * 1.2 } },
+        { id: 'hojas', title: 'Hojas', shape: 'estrella', color: 'En verde.', params: { points: 5, diameter: p.width * 0.85 } },
+      ],
+      assembly: [
+        'Fruta: antes de cerrarla, borda puntitos amarillos o blancos repartidos (las semillas). Rellénala y ciérrala.',
+        'Hojas: cose la estrella verde centrada sobre la parte ancha de la fruta, dejando las puntas sueltas.',
+        'Si quieres un tallito, haz 5 cad, vuelve con 4 pd y cóselo en el centro de las hojas.',
+      ],
+    }),
+  },
+  {
+    id: 'zanahoria', category: '3d', name: 'Zanahoria', icon: 'carrot',
+    description: 'Cono naranja con hojas verdes. Para conejos o comidita de juguete.',
+    params: [num('diameter', 'Ancho arriba', 3, { min: 1.5 }), num('height', 'Largo', 8)],
+    build: (p, g) => composite(g, {
+      title: 'Zanahoria',
+      size: `Medida aproximada: ${p.diameter} cm de ancho × ${p.height} cm de largo.`,
+      parts: [
+        { id: 'raiz', title: 'Zanahoria', shape: 'cono', color: 'En naranja.', params: { diameter: p.diameter, height: p.height, tip: 'aguda', end: 'plano' } },
+        { id: 'hojas', title: 'Hojas', shape: 'hoja', count: 3, color: 'En verde.', params: { length: Math.max(2, p.height * 0.4), width: Math.max(1, p.diameter * 0.45) } },
+      ],
+      assembly: [
+        'Zanahoria: rellénala mientras tejes, antes de cerrar la base.',
+        'Si quieres, borda unas rayitas cortas cruzadas en el mismo naranja o en café.',
+        'Hojas: cose las 3 juntas, paradas, en el centro de la base plana.',
+      ],
+    }),
+  },
+  {
+    id: 'estrella-3d', category: '3d', name: 'Estrella rellena', icon: 'star',
+    description: 'Dos estrellas planas cosidas y rellenas: adornos y cojines.',
+    params: [
+      select('points', 'Puntas', 5, [5, 6].map((n) => ({ value: n, label: `${n} puntas` }))),
+      num('diameter', 'Tamaño (de punta a punta)', 10),
+    ],
+    build: (p, g) => composite(g, {
+      title: 'Estrella rellena',
+      parts: [{ id: 'estrella', title: 'Estrella', shape: 'estrella', count: 2, params: { points: Number(p.points), diameter: p.diameter } }],
+      assembly: [
+        'Pon las dos estrellas una sobre otra, con el lado bonito hacia afuera.',
+        'Cóselas por el borde (o une con una vuelta de pb tomando las dos capas). Antes de cerrar la última punta, rellena todas las puntas y el centro.',
+      ],
+    }),
+  },
+  {
+    id: 'cojin', category: '3d', name: 'Cojín', icon: 'pillow',
+    description: 'Dos piezas iguales cosidas y rellenas. Cojines, almohaditas y camitas.',
+    params: [num('width', 'Ancho', 10), num('height', 'Alto', 10)],
+    build: (p, g) => composite(g, {
+      title: 'Cojín',
+      parts: [{ id: 'cara', title: 'Cara del cojín', shape: 'rectangulo', count: 2, params: { width: p.width, height: p.height } }],
+      assembly: [
+        'Pon las dos piezas una sobre otra, con el lado bonito hacia afuera.',
+        'Une 3 lados con una vuelta de pb tomando las dos capas (pon 3 pb en cada esquina).',
+        'Rellena y cierra el último lado de la misma forma.',
+      ],
+    }),
+  },
+  {
     id: 'cubo', category: '3d', name: 'Cubo', icon: 'cube',
     description: 'Dados, bloques, casitas. Se arma con 6 cuadrados.',
     params: [num('size', 'Lado', 5)],
@@ -199,6 +320,29 @@ export const SHAPES = [
     },
   },
 ]
+
+/** Figura hecha con varias piezas de otras figuras. */
+function composite(g, { title, parts, assembly, size }) {
+  const { sections, built, meters } = combine(parts, g, { lookup: shapeById, build: generate })
+  const first = built[parts[0].id]
+  return {
+    title,
+    chart: null,
+    sections,
+    assembly,
+    size: size || first.size,
+    meters,
+    stuffing: true,
+  }
+}
+
+// Gráfico de pixel art: no aparece en el catálogo, se crea desde su propia página.
+SHAPES.push({
+  id: 'grafico', category: 'pixel', name: 'Pixel art', icon: 'grid',
+  description: 'Dibujo en cuadrícula tejido en tapestry o C2C.',
+  params: ['w', 'h', 'cells', 'colors', 'technique', 'name'].map((id) => ({ id, type: 'data', default: PIXEL_DEFAULT[id] })),
+  build: (p, g) => pixelPattern({ ...p, gauge: g }),
+})
 
 // El armador es una "figura" más: junta varias piezas en un solo patrón.
 SHAPES.push({
@@ -232,6 +376,15 @@ export const PRESETS = [
   { id: 'cuerno', name: 'Cuerno', shape: 'cono', icon: 'cone', params: { diameter: 1.5, height: 3, tip: 'aguda', end: 'abierto' }, description: 'Para unicornios, toros y dragones.' },
   { id: 'nariz', name: 'Nariz', shape: 'esfera', icon: 'sphere', params: { diameter: 1.2, head: false }, description: 'Bolita pequeña.' },
   { id: 'mejilla', name: 'Mejilla', shape: 'circulo', icon: 'circle', params: { diameter: 1.5 }, description: 'Círculo pequeño en rosa.' },
+  { id: 'oreja-conejo', name: 'Oreja de conejo', shape: 'tubo', icon: 'tube', params: { diameter: 1.8, length: 6, start: 'redondeado', end: 'abierto' }, description: 'Larga, sin relleno y aplanada.' },
+  { id: 'oreja-caida', name: 'Oreja caída', shape: 'hoja', icon: 'leaf', params: { length: 4, width: 2.2 }, description: 'Plana, para perritos.' },
+  { id: 'pico', name: 'Pico', shape: 'cono', icon: 'cone', params: { diameter: 1.5, height: 1.2, tip: 'aguda', end: 'abierto' }, description: 'Para pollitos, pingüinos y pájaros.' },
+  { id: 'ala', name: 'Ala', shape: 'cupula', icon: 'dome', params: { diameter: 3.5, depth: 1 }, description: 'Ala redondeada que se aplana.' },
+  { id: 'aleta', name: 'Aleta', shape: 'hoja', icon: 'leaf', params: { length: 4, width: 2 }, description: 'Para pingüinos, peces y focas.' },
+  { id: 'suela', name: 'Suela o pie plano', shape: 'ovalo', icon: 'oval', params: { length: 3, width: 1.8 }, description: 'Para pies que se paran o zapatitos.' },
+  { id: 'barriga', name: 'Barriga', shape: 'ovalo', icon: 'oval', params: { length: 5, width: 3.5 }, description: 'Óvalo para coser al frente en otro color.' },
+  { id: 'colita', name: 'Colita pompón', shape: 'esfera', icon: 'sphere', params: { diameter: 2, head: false }, description: 'Bolita para conejos y ovejas.' },
+  { id: 'melena', name: 'Melena o flequillo', shape: 'cupula', icon: 'dome', params: { diameter: 7, depth: 3 }, description: 'Gorrito que se cose sobre la cabeza como pelo.' },
 ]
 
 export const shapeById = (id) => SHAPES.find((s) => s.id === id)

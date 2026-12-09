@@ -22,7 +22,7 @@ export default function Home() {
 
       <div className="tiles">
         <a className="tile" href="#/crear"><ShapeIcon name="sphere" /><strong>Figuras y piezas</strong><span>Esferas, tubos, conos, óvalos, estrellas y partes de amigurumi.</span></a>
-        <a className="tile" href="#/graficos"><ShapeIcon name="grid" /><strong>Gráficos</strong><span>Dibujos en cuadrícula para tejer piezas planas. Próximamente.</span></a>
+        <a className="tile" href="#/graficos"><ShapeIcon name="grid" /><strong>Pixel art</strong><span>Dibuja o sube una imagen y téjela en tapestry o C2C, fila por fila y color por color.</span></a>
         <a className="tile" href="#/patrones"><ShapeIcon name="square" /><strong>Mis patrones</strong><span>{patterns.length ? `${patterns.length} guardado${patterns.length === 1 ? '' : 's'}` : 'Aquí aparecerán los que guardes.'}</span></a>
         <a className="tile" href="#/glosario"><ShapeIcon name="star" /><strong>Glosario</strong><span>Qué significa pb, aum, dism y cómo se hace cada punto.</span></a>
         <a className="tile" href="#/aprende"><ShapeIcon name="rect" /><strong>Aprende</strong><span>Cómo hacer una muestra y cómo leer los patrones.</span></a>

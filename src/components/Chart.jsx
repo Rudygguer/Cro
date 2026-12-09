@@ -48,25 +48,33 @@ function Frame({ size, children, label }) {
 }
 
 function RadialChart({ chart, active, onSelect }) {
-  const R = chart.rounds.length * GAP + GAP
+  const off = chart.inner || 0
+  const R = (chart.rounds.length + off) * GAP + GAP
+  const half = !!chart.half
+  // Medio círculo: de izquierda a derecha por arriba.
+  const angle = (j, n) => (half ? Math.PI + (Math.PI * (j + 0.5)) / n : (2 * Math.PI * (j + 0.5)) / n - Math.PI / 2)
   return (
-    <Frame size={[2 * R + 10, 2 * R + 10]} label="Diagrama en vueltas">
-      {chart.rounds.map((tokens, i) => {
-        const r = (i + 0.6) * GAP
-        const on = chart.rowIds[i] === active
-        const items = layoutTokens(tokens, (j, n) => {
-          const a = (2 * Math.PI * (j + 0.5)) / n - Math.PI / 2
-          return { x: r * Math.cos(a), y: r * Math.sin(a), angle: (a * 180) / Math.PI + 90 }
-        })
-        const size = Math.min(GAP * 0.75, ((2 * Math.PI * r) / tokens.length) * 0.8)
-        return (
-          <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row">
-            <circle r={r} className={on ? 'ring on' : 'ring'} />
-            {items.map((it, j) => <Symbol key={j} {...it} size={size} active={on} />)}
-          </g>
-        )
-      })}
-      <circle r={GAP * 0.25} fill="none" stroke="var(--azul)" strokeWidth={1.5} />
+    <Frame size={[2 * R + 10, half ? R + 20 : 2 * R + 10]} label="Diagrama en vueltas">
+      <g transform={half ? `translate(0 ${R / 2 - 5})` : undefined}>
+        {chart.rounds.map((tokens, i) => {
+          const r = (i + off + 0.6) * GAP
+          const on = chart.rowIds[i] === active
+          const items = layoutTokens(tokens, (j, n) => {
+            const a = angle(j, n)
+            return { x: r * Math.cos(a), y: r * Math.sin(a), angle: (a * 180) / Math.PI + 90 }
+          })
+          const size = Math.min(GAP * 0.75, (((half ? 1 : 2) * Math.PI * r) / tokens.length) * 0.8)
+          return (
+            <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row">
+              {half ? <path d={`M${-r},0A${r},${r} 0 0 1 ${r},0`} className={on ? 'ring on' : 'ring'} /> : <circle r={r} className={on ? 'ring on' : 'ring'} />}
+              {items.map((it, j) => <Symbol key={j} {...it} size={size} active={on} />)}
+            </g>
+          )
+        })}
+        {off > 0
+          ? <circle r={(off - 0.2) * GAP} fill="none" stroke="var(--azul)" strokeWidth={1.2} strokeDasharray="3 3" />
+          : <circle r={GAP * 0.25} fill="none" stroke="var(--azul)" strokeWidth={1.5} />}
+      </g>
     </Frame>
   )
 }
@@ -180,7 +188,7 @@ function RowsChart({ chart, active, onSelect }) {
         return (
           <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row">
             <rect x={(-n / 2) * sw - 4} y={y - GAP / 2} width={n * sw + 8} height={GAP} rx={4} className={on ? 'band on' : 'band'} />
-            <text x={-W / 2 + 4} y={y + 4} className="chart-label">{rtl ? '←' : '→'} {i + 1}</text>
+            <text x={-W / 2 + 4} y={y + 4} className="chart-label">{rtl ? '←' : '→'} {(chart.start || 0) + i + 1}</text>
             {items.map((it, j) => <Symbol key={j} {...it} size={sw * 0.7} active={on} />)}
           </g>
         )
@@ -268,7 +276,66 @@ function ProfileChart({ chart, active, onSelect }) {
   )
 }
 
-const CHARTS = { radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart }
+/** Dibujo en cuadrícula: cada cuadrito es un punto (tapestry) o un bloque (C2C). */
+function PixelChart({ chart, active, onSelect }) {
+  const { w, h, cells, colors, rowIds, rowCells } = chart
+  const c = Math.max(6, Math.min(24, Math.floor(560 / Math.max(w, h))))
+  const pad = 30
+  const W = w * c + 2 * pad
+  const H = h * c + 2 * pad
+  const rowOf = rowIndex(chart)
+  const ai = rowIds.indexOf(active)
+  const step = h > 40 ? 10 : h > 20 ? 5 : 1
+  // Rectángulos por tramos del mismo color, para no dibujar miles de cuadritos.
+  const rects = []
+  for (let y = 0; y < h; y++) {
+    let x0 = 0
+    for (let x = 1; x <= w; x++) {
+      if (x === w || cells[y * w + x] !== cells[y * w + x0]) {
+        rects.push(<rect key={`${y}-${x0}`} x={x0 * c} y={y * c} width={(x - x0) * c} height={c} fill={colors[cells[y * w + x0]]} />)
+        x0 = x
+      }
+    }
+  }
+  const lines = []
+  for (let x = 0; x <= w; x++) lines.push(`M${x * c},0V${h * c}`)
+  for (let y = 0; y <= h; y++) lines.push(`M0,${y * c}H${w * c}`)
+  const pick = (e) => {
+    const svg = e.currentTarget.ownerSVGElement || e.currentTarget
+    const pt = svg.createSVGPoint()
+    pt.x = e.clientX
+    pt.y = e.clientY
+    const p = pt.matrixTransform(e.currentTarget.getScreenCTM().inverse())
+    const x = Math.floor(p.x / c)
+    const y = Math.floor(p.y / c)
+    if (x >= 0 && y >= 0 && x < w && y < h) onSelect?.(rowIds[rowOf[y * w + x]])
+  }
+  return (
+    <svg className="chart pixel-chart" viewBox={`${-pad} ${-pad} ${W} ${H}`} role="img" aria-label="Gráfico del dibujo">
+      <g onClick={pick} style={{ cursor: 'pointer' }}>
+        <rect x={0} y={0} width={w * c} height={h * c} fill="#fff" />
+        {rects}
+        <path d={lines.join('')} stroke="rgba(0,0,0,.18)" strokeWidth={c > 10 ? 1 : 0.5} fill="none" />
+        {ai >= 0 && rowCells[ai].map(([x, y]) => (
+          <rect key={`${x}-${y}`} x={x * c + 1} y={y * c + 1} width={c - 2} height={c - 2} fill="none" stroke="var(--vino)" strokeWidth={2.5} />
+        ))}
+      </g>
+      {chart.technique === 'tapestry' && Array.from({ length: h }, (_, i) => i).filter((i) => i === 0 || (i + 1) % step === 0).map((i) => (
+        <text key={i} x={i % 2 === 0 ? w * c + 4 : -4} y={(h - 1 - i) * c + c / 2 + 4} textAnchor={i % 2 === 0 ? 'start' : 'end'} className="chart-label">{i + 1}</text>
+      ))}
+      {chart.technique === 'c2c' && <text x={w * c} y={h * c + 18} textAnchor="end" className="chart-label">empieza aquí ↑</text>}
+    </svg>
+  )
+}
+
+/** Para cada cuadrito, el número de fila o diagonal a la que pertenece. */
+function rowIndex(chart) {
+  const out = new Array(chart.w * chart.h).fill(0)
+  chart.rowCells.forEach((list, i) => list.forEach(([x, y]) => { out[y * chart.w + x] = i }))
+  return out
+}
+
+const CHARTS = { radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart, pixel: PixelChart }
 
 export default function Chart({ chart, active, onSelect }) {
   const C = CHARTS[chart?.type]

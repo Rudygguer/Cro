@@ -81,4 +81,19 @@ export const GLOSSARY = [
     text: 'Al terminar, corta el hilo dejando una hebra, pásala por el último lazo y tira. Luego escóndela por dentro de la pieza con una aguja lanera.',
     steps: [],
   },
+  {
+    abbr: 'pa', name: 'Punto alto', symbol: null,
+    text: 'Un punto más alto que el punto bajo. Se usa en los bloques de C2C.',
+    steps: ['Haz 1 lazada (pasa el hilo por encima de la aguja).', 'Mete la aguja en el punto, toma el hilo y sácalo (3 lazos en la aguja).', 'Toma el hilo y pásalo por 2 lazos.', 'Toma el hilo otra vez y pásalo por los 2 lazos que quedan.'],
+  },
+  {
+    abbr: 'tapestry', name: 'Tapestry crochet', symbol: null,
+    text: 'Técnica para tejer dibujos con varios colores en punto bajo. Los colores que no usas viajan escondidos dentro de los puntos, así no quedan hebras sueltas por detrás.',
+    steps: ['Teje con un color y apoya los otros hilos encima de los puntos de la fila de abajo.', 'Mete la aguja por debajo de esos hilos al tejer cada punto, para que queden encerrados.', 'Para cambiar de color, en el último punto del color viejo haz la última lazada con el color nuevo.'],
+  },
+  {
+    abbr: 'C2C', name: 'Esquina a esquina (corner to corner)', symbol: null,
+    text: 'Técnica para tejer dibujos en diagonal: cada cuadrito del gráfico es un bloque de 3 cadenetas y 3 puntos altos. Empieza en una esquina y crece en diagonales.',
+    steps: ['Primer bloque: 6 cad, 1 pa en la 4ª cad desde la aguja y 1 pa en cada una de las 2 siguientes.', 'Para aumentar: 6 cad, haz un bloque en ellas y sigue con 1 pd en el espacio del bloque de abajo, 3 cad y 3 pa en ese mismo espacio.', 'Para disminuir: pd por los puntos del bloque del borde hasta su espacio y sigue desde ahí.'],
+  },
 ]

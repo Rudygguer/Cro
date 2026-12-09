@@ -69,7 +69,10 @@ export default function PatternDetail({ id }) {
           <h1 onClick={() => setEditing(true)} title="Toca para cambiar el nombre">{rec.name} <span className="edit">✎</span></h1>
         )}
       </header>
-      <p className="hint">{shape?.name} · {describeGauge(rec.gauge)}</p>
+      <p className="hint">
+        {shape?.name} · {describeGauge(rec.gauge)}
+        {rec.shapeId === 'grafico' && <> · <a href={`#/graficos?desde=${rec.id}`}>Editar dibujo</a></>}
+      </p>
 
       <section className="counter">
         {finished ? (

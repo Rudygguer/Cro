@@ -70,7 +70,51 @@ export const MODELS = {
   },
 }
 
-const OPTIONAL_LABELS = { orejas: 'Orejas', hocico: 'Hocico', cola: 'Cola', piernas: 'Patitas' }
+MODELS.perro = {
+  name: 'Perrito', icon: 'dog',
+  description: 'Orejas caídas, hocico y colita.',
+  parts: [
+    { id: 'cabeza', title: 'Cabeza', shape: 'esfera', params: (S) => ({ diameter: 0.44 * S, head: true }) },
+    { id: 'hocico', title: 'Hocico', shape: 'cupula', optional: true, color: 'Queda lindo en un color más claro.', params: (S) => ({ diameter: 0.2 * S, depth: 0.09 * S }) },
+    { id: 'orejas', title: 'Orejas', shape: 'hoja', count: 2, optional: true, color: 'Puedes hacerlas de otro color, como manchas.', params: (S) => ({ length: 0.26 * S, width: 0.14 * S }) },
+    { id: 'cuerpo', title: 'Cuerpo', shape: 'cuerpo', params: (S) => ({ bottom: 0.36 * S, top: 0.25 * S, height: 0.38 * S, end: 'abierto' }) },
+    { id: 'brazos', title: 'Patas delanteras', shape: 'tubo', count: 2, params: (S) => ({ diameter: 0.12 * S, length: 0.25 * S, start: 'redondeado', end: 'abierto' }) },
+    { id: 'piernas', title: 'Patas traseras', shape: 'tubo', count: 2, params: (S) => ({ diameter: 0.14 * S, length: 0.16 * S, start: 'redondeado', end: 'abierto' }) },
+    { id: 'cola', title: 'Cola', shape: 'cono', optional: true, params: (S) => ({ diameter: 0.08 * S, height: 0.16 * S, tip: 'suave', end: 'abierto' }) },
+  ],
+  face: 'Borda una nariz grande y ovalada en la punta del hocico con hilo negro.',
+  ears: 'Las orejas son planas: cose la parte ancha de cada una a los lados de la cabeza, dejándolas caídas, más o menos',
+}
+
+MODELS.raton = {
+  name: 'Ratoncito', icon: 'mouse',
+  description: 'Orejas grandes y redondas y cola larga.',
+  parts: [
+    { id: 'cabeza', title: 'Cabeza', shape: 'ovoide', params: (S) => ({ width: 0.4 * S, height: 0.44 * S, form: 'huevo', head: true }) },
+    { id: 'orejas', title: 'Orejas', shape: 'circulo', count: 2, optional: true, color: 'Puedes hacer 2 más en rosado y coserlas por delante.', params: (S) => ({ diameter: 0.22 * S }) },
+    { id: 'cuerpo', title: 'Cuerpo', shape: 'cuerpo', params: (S) => ({ bottom: 0.34 * S, top: 0.22 * S, height: 0.36 * S, end: 'abierto' }) },
+    { id: 'brazos', title: 'Brazos', shape: 'tubo', count: 2, params: (S) => ({ diameter: 0.09 * S, length: 0.24 * S, start: 'redondeado', end: 'abierto' }) },
+    { id: 'piernas', title: 'Piernas', shape: 'tubo', count: 2, params: (S) => ({ diameter: 0.12 * S, length: 0.15 * S, start: 'redondeado', end: 'abierto' }) },
+    { id: 'cola', title: 'Cola', shape: 'tubo', optional: true, params: (S) => ({ diameter: 0.05 * S, length: 0.45 * S, start: 'redondeado', end: 'abierto' }) },
+  ],
+  face: 'Borda una naricita rosada en la punta de la cabeza y unos bigotes finos.',
+  ears: 'Dobla un poco cada oreja por la base, para que quede como una cuchara, y cóselas paradas',
+}
+
+MODELS.pinguino = {
+  name: 'Pingüino', icon: 'penguin',
+  description: 'Cuerpo y cabeza en una pieza, barriguita blanca, aletas y patas.',
+  parts: [
+    { id: 'cabeza', title: 'Cuerpo con cabeza', shape: 'ovoide', color: 'En negro o azul oscuro.', params: (S) => ({ width: 0.7 * S, height: 0.95 * S, form: 'huevo', head: true }) },
+    { id: 'barriga', title: 'Barriga', shape: 'ovalo', color: 'En blanco.', params: (S) => ({ length: 0.6 * S, width: 0.42 * S }), step: 'Barriga: cósela en el frente, centrada, con la parte más angosta hacia arriba, justo debajo de los ojos.' },
+    { id: 'alas', title: 'Aletas', shape: 'hoja', count: 2, params: (S) => ({ length: 0.38 * S, width: 0.17 * S }) },
+    { id: 'pico', title: 'Pico', shape: 'cono', color: 'En naranja o amarillo.', params: (S) => ({ diameter: 0.1 * S, height: 0.09 * S, tip: 'aguda', end: 'abierto' }) },
+    { id: 'piernas', title: 'Patas', shape: 'ovalo', count: 2, optional: true, color: 'En naranja.', params: (S) => ({ length: 0.2 * S, width: 0.11 * S }) },
+  ],
+  legs: 'Patas: cóselas planas debajo del cuerpo, hacia el frente, para que el pingüino se pare.',
+}
+
+const OPTIONAL_LABELS = { orejas: 'Orejas', hocico: 'Hocico', cola: 'Cola', piernas: 'Patas' }
 
 /** Opciones que se pueden quitar en un modelo. */
 export const optionalParts = (modelId) =>
@@ -99,37 +143,47 @@ function clampParams(shape, params) {
 }
 
 /**
- * Arma el patrón completo de un modelo.
+ * Junta varias piezas en una lista de secciones.
+ * parts: [{ id, title, shape, params, count?, color? }]
  * `lookup(shapeId)` devuelve la figura; `build(shapeId, params, gauge)` genera su patrón.
  */
-export function assemble({ modelo, size, ...opts }, gauge, { lookup, build }) {
-  const model = MODELS[modelo]
-  if (!model) throw new Error('Modelo desconocido')
-  const S = Number(size)
-  const included = model.parts.filter((p) => !p.optional || opts[`con_${p.id}`] !== false)
+export function combine(parts, gauge, { lookup, build }) {
   const sections = []
   const built = {}
   let meters = 0
-  for (const part of included) {
+  for (const part of parts) {
     const shape = lookup(part.shape)
-    const { pattern, error } = build(part.shape, clampParams(shape, part.params(S)), gauge)
+    const { pattern, error } = build(part.shape, clampParams(shape, part.params), gauge)
     if (error) throw new Error(`${part.title}: ${error}`)
     built[part.id] = pattern
     const count = part.count || 1
     meters += pattern.meters * count
     pattern.sections.forEach((sec, i) => {
       const s = prefixed(sec, part.id)
+      const many = pattern.sections.length > 1
       sections.push({
         ...s,
         id: `${part.id}-${sec.id}`,
-        title: count > 1 ? `${part.title} (haz ${count})` : part.title,
-        repeat: count > 1 ? count : sec.repeat,
-        intro: [part.color, sec.intro].filter(Boolean).join(' ') || undefined,
+        title: (many ? `${part.title}: ${sec.title.replace(/ \((haz|repite).*\)$/, '')}` : part.title) + (count > 1 ? ` (haz ${count})` : sec.repeat ? ` (haz ${sec.repeat})` : ''),
+        repeat: count > 1 ? count * (sec.repeat || 1) : sec.repeat,
+        intro: [i === 0 ? part.color : null, sec.intro].filter(Boolean).join(' ') || undefined,
         size: i === 0 ? pattern.size.replace('Medida aproximada: ', '') : undefined,
-        chart: i === 0 ? prefixChart(pattern.chart || sec.chart, part.id) : prefixChart(sec.chart, part.id),
+        chart: prefixChart(sec.chart || (i === 0 ? pattern.chart : null), part.id),
       })
     })
   }
+  return { sections, built, meters: Math.ceil(meters) }
+}
+
+/** Arma el patrón completo de un modelo. */
+export function assemble({ modelo, size, ...opts }, gauge, deps) {
+  const model = MODELS[modelo]
+  if (!model) throw new Error('Modelo desconocido')
+  const S = Number(size)
+  const included = model.parts
+    .filter((p) => !p.optional || opts[`con_${p.id}`] !== false)
+    .map((p) => ({ ...p, params: p.params(S) }))
+  const { sections, built, meters } = combine(included, gauge, deps)
 
   // ---------- Armado ----------
   const has = (id) => !!built[id]
@@ -147,11 +201,12 @@ export function assemble({ modelo, size, ...opts }, gauge, { lookup, build }) {
     steps.push(`Orejas: ${model.ears || 'cóselas'} a cada lado de la parte de arriba de la cabeza, entre la V${earRound} y la V${earRound + 2} de la cabeza, con unos ${Math.round(headMax * 0.35)} puntos de separación entre ellas.`)
   }
   if (has('cuerpo')) steps.push('Cuello: rellena bien el cuerpo, sobre todo la parte del cuello, y cose la cabeza encima de la abertura, centrada. Agrega relleno antes de terminar la costura para que la cabeza quede firme.')
-  if (has('alas')) steps.push('Alas: no las rellenes. Aplánalas y cose una a cada lado del cuerpo, a la altura de la mitad.')
+  for (const p of included) if (p.step) steps.push(p.step)
+  if (has('alas')) steps.push(`${built.alas.title === 'Hoja' ? 'Aletas' : 'Alas'}: no las rellenes. Cose una a cada lado del cuerpo, a la altura de la mitad, por la parte más ancha.`)
   if (has('brazos')) steps.push('Brazos: rellena solo la parte redondeada (la mano), aplana la abertura y cose uno a cada lado del cuerpo, 1 o 2 vueltas debajo del cuello.')
-  if (has('piernas')) steps.push(modelo === 'pollito'
+  if (has('piernas')) steps.push(model.legs || (modelo === 'pollito'
     ? 'Patitas: rellénalas un poco y cóselas debajo del cuerpo, separadas, para que el pollito se pare.'
-    : 'Piernas: rellénalas y cóselas en la parte de abajo del cuerpo, un poco separadas, para que el muñeco quede sentado.')
+    : 'Piernas: rellénalas y cóselas en la parte de abajo del cuerpo, un poco separadas, para que el muñeco quede sentado.'))
   if (has('cola')) steps.push('Cola: cósela atrás, en la parte de abajo del cuerpo.')
   steps.push('Esconde todas las hebras dentro de la pieza. ¡Listo!')
 
@@ -161,7 +216,7 @@ export function assemble({ modelo, size, ...opts }, gauge, { lookup, build }) {
     sections,
     assembly: steps,
     size: `Medida aproximada: ${fmt(S)} cm de alto${has('cuerpo') ? ' sentado' : ''}. Cabeza: ${head.size.replace('Medida aproximada: ', '')}`,
-    meters: Math.ceil(meters),
+    meters,
     stuffing: true,
     eyes: true,
   }

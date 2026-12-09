@@ -6,7 +6,7 @@ import MyPatterns from './pages/MyPatterns.jsx'
 import PatternDetail from './pages/PatternDetail.jsx'
 import Glossary from './pages/Glossary.jsx'
 import Learn from './pages/Learn.jsx'
-import Graphs from './pages/Graphs.jsx'
+import PixelArt from './pages/PixelArt.jsx'
 import Account from './pages/Account.jsx'
 import { useCloud } from './cloud.js'
 
@@ -30,7 +30,7 @@ function route(hash) {
     case 'patron': return { nav: 'patrones', el: <PatternDetail key={parts[1]} id={parts[1]} /> }
     case 'glosario': return { nav: 'glosario', el: <Glossary /> }
     case 'aprende': return { nav: 'aprende', el: <Learn /> }
-    case 'graficos': return { nav: 'graficos', el: <Graphs /> }
+    case 'graficos': return { nav: 'graficos', el: <PixelArt key={hash} query={query} /> }
     case 'cuenta': return { nav: 'cuenta', el: <Account /> }
     default: return { nav: '', el: <div className="page"><p>Página no encontrada. <a href="#/">Ir al inicio</a></p></div> }
   }
@@ -39,7 +39,7 @@ function route(hash) {
 const NAV = [
   ['inicio', '#/', 'Inicio'],
   ['crear', '#/crear', 'Crear'],
-  ['graficos', '#/graficos', 'Gráficos'],
+  ['graficos', '#/graficos', 'Pixel art'],
   ['patrones', '#/patrones', 'Mis patrones'],
   ['glosario', '#/glosario', 'Glosario'],
 ]

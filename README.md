@@ -4,18 +4,16 @@ Página para generar patrones de crochet a la medida: eliges una figura, pones e
 
 ## Qué hace
 
-- **Armador de amigurumi:** osito, gatito, conejito, pollito y muñequito. Eliges el tamaño y te da todas las piezas, con su diagrama, y los pasos para armarlo.
-- **Figuras planas:** círculo, hexágono, óvalo, cuadrado en vueltas, rectángulo en filas, triángulo, estrella, flor, hoja y pétalo.
-- **Figuras 3D:** esfera, óvalo 3D/huevo, tubo, cápsula, cono, cúpula, gota, cuerpo con base plana, cubo, corazón y rosca (dona).
+- **Armador de amigurumi:** osito, gatito, conejito, perrito, ratoncito, pollito, pingüino y muñequito. Eliges el tamaño y te da todas las piezas, con su diagrama, y los pasos para armarlo.
+- **Figuras planas:** círculo, hexágono, óvalo, cuadrado en vueltas, rectángulo en filas, triángulo, estrella, flor, hoja, pétalo, medio círculo, aro plano, rombo, corazón plano, pentágono y octágono.
+- **Figuras 3D:** esfera, óvalo 3D/huevo, tubo, cápsula, cono, cúpula, gota, cuerpo con base plana, cubo, corazón, rosca (dona), pera, hongo, fresa, zanahoria, estrella rellena y cojín.
 - **Partes de amigurumi:** cabeza (con posición de los ojos), cuerpo, brazos, piernas, orejas, hocico, cola, cuerno, nariz y mejillas.
 - **Patrón en texto y en diagrama** de símbolos, con la opción "Explicar cada paso" para principiantes.
 - **Mis patrones:** se guardan con contador de vueltas, contador de puntos, notas y avance.
 - **Sincronización en la nube:** escribes la misma clave de sincronización en cada aparato y tus patrones se comparten entre ellos. Sin clave, todo funciona igual guardado en el navegador.
 - **Glosario** de puntos y guía para hacer una **muestra de tensión**.
 
-## Próximas etapas
-
-1. Gráficos (pixel crochet): dibujar en cuadrícula o convertir una imagen.
+- **Pixel art:** dibuja en una cuadrícula o convierte una imagen. Te da las instrucciones fila por fila en **tapestry** (punto bajo) o diagonal por diagonal en **C2C** (esquina a esquina), con el tamaño final y los metros de cada color.
 
 ## Tecnologías
 

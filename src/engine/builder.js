@@ -80,6 +80,9 @@ export function smoothCounts(targets, { start = 6, quantum = 6, min = start, max
         else { c[i - 1] = c[i] + maxStep; changed = true }
       }
       if (c[i] < min) { c[i] = min; changed = true }
+      // Como mucho se puede duplicar (aum en todo) o reducir a la mitad (dism en todo).
+      if (c[i] > 2 * c[i - 1]) { c[i] = 2 * c[i - 1]; changed = true }
+      if (c[i] < Math.ceil(c[i - 1] / 2)) { c[i] = Math.ceil(c[i - 1] / 2 / quantum) * quantum; changed = true }
     }
   }
   // Quita picos o valles de una o dos vueltas (subir y bajar enseguida).

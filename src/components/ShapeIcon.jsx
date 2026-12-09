@@ -107,6 +107,59 @@ const ICONS = {
       <path d="M19 14c4-10 22-10 26 0" fill="none" stroke="var(--vino)" strokeWidth="4" />
     </g>
   ),
+  half: <path d="M8 44a24 24 0 0 1 48 0z" {...P} />,
+  ring: <path fillRule="evenodd" d="M32 9a23 23 0 1 1 0 46a23 23 0 1 1 0-46zm0 13a10 10 0 1 0 0 20a10 10 0 1 0 0-20z" {...P} />,
+  diamond: <polygon points="32,6 52,32 32,58 12,32" {...P} />,
+  pear: (
+    <g>
+      <path d="M32 14c6 0 8 8 9 14 1 5 11 9 11 18a20 15 0 0 1-40 0c0-9 10-13 11-18 1-6 3-14 9-14z" {...P} />
+      <path d="M32 14V7M33 10c4-4 9-3 11-1-4 3-8 3-11 1z" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </g>
+  ),
+  mushroom: (
+    <g>
+      <path d="M8 32a24 20 0 0 1 48 0z" {...P} />
+      <path d="M25 32h14l2 20H23z" {...P} />
+      <circle cx="22" cy="23" r="3" fill="currentColor" opacity=".4" /><circle cx="38" cy="20" r="3" fill="currentColor" opacity=".4" />
+    </g>
+  ),
+  strawberry: (
+    <g>
+      <path d="M32 58C18 48 12 36 13 26c1-6 8-8 19-8s18 2 19 8c1 10-5 22-19 32z" {...P} />
+      <path d="M20 18l6-6 6 5 6-5 6 6-12 4z" fill="var(--vino-claro)" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <circle cx="26" cy="30" r="1.5" fill="currentColor" /><circle cx="38" cy="30" r="1.5" fill="currentColor" /><circle cx="32" cy="40" r="1.5" fill="currentColor" />
+    </g>
+  ),
+  carrot: (
+    <g>
+      <path d="M22 22l20 0-10 36z" {...P} />
+      <path d="M32 21c-2-8-8-12-12-12M32 21c0-8 0-12 0-14M32 21c2-8 8-12 12-12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </g>
+  ),
+  pillow: <path d="M10 14c8 3 36 3 44 0-3 8-3 28 0 36-8-3-36-3-44 0 3-8 3-28 0-36z" {...P} />,
+  dog: (
+    <g>
+      <circle cx="32" cy="34" r="19" {...P} />
+      <path d="M15 22c-6 4-7 16-3 20 4-2 6-10 6-14zM49 22c6 4 7 16 3 20-4-2-6-10-6-14z" {...P} />
+      <ellipse cx="32" cy="42" rx="8" ry="6" fill="#fff" stroke="currentColor" strokeWidth="2" />
+      <circle cx="25" cy="31" r="2" fill="currentColor" /><circle cx="39" cy="31" r="2" fill="currentColor" /><ellipse cx="32" cy="40" rx="3" ry="2" fill="currentColor" />
+    </g>
+  ),
+  mouse: (
+    <g>
+      <circle cx="15" cy="20" r="10" {...P} /><circle cx="49" cy="20" r="10" {...P} />
+      <ellipse cx="32" cy="36" rx="17" ry="18" {...P} />
+      <circle cx="26" cy="34" r="2" fill="currentColor" /><circle cx="38" cy="34" r="2" fill="currentColor" /><circle cx="32" cy="42" r="2" fill="var(--vino)" />
+    </g>
+  ),
+  penguin: (
+    <g>
+      <path d="M32 6c12 0 18 14 18 28s-6 24-18 24-18-10-18-24S20 6 32 6z" {...P} />
+      <ellipse cx="32" cy="40" rx="10" ry="14" fill="#fff" stroke="currentColor" strokeWidth="2" />
+      <circle cx="27" cy="20" r="2" fill="currentColor" /><circle cx="37" cy="20" r="2" fill="currentColor" />
+      <path d="M29 25h6l-3 4z" fill="var(--vino)" />
+    </g>
+  ),
   grid: (
     <g>
       <rect x="10" y="10" width="44" height="44" rx="3" {...P} />

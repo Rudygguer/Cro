@@ -1,6 +1,6 @@
 // Figuras planas.
 import { perCm, yarnMeters } from './gauge.js'
-import { makeRow, roundsFromCounts, fmt } from './builder.js'
+import { makeRow, tokenRow, roundsFromCounts, fmt } from './builder.js'
 import { tok, repeat, plainShort, plainLong, sumProduced, distribute } from './notation.js'
 
 const closeRound = 'Al final de cada vuelta, haz 1 punto deslizado en el primer punto para cerrarla.'
@@ -11,26 +11,29 @@ function done(title, sections, chart, size, totalStitches, gauge, extra = {}) {
 
 const total = (rows) => rows.reduce((n, r) => n + (r.count || 0), 0)
 
+const POLY_NAMES = { 5: 'Pentágono plano', 6: 'Hexágono plano', 8: 'Octágono plano' }
+
 /** Círculo plano (o hexágono si no se alternan los aumentos). */
-export function circle({ diameter, gauge, hexagon = false }) {
+export function circle({ diameter, gauge, hexagon = false, sides = 6 }) {
   const { st, row } = perCm(gauge)
   const rounds = Math.max(2, Math.round((diameter / 2) * row))
-  const counts = Array.from({ length: rounds }, (_, i) => 6 * (i + 1))
+  const n = hexagon ? sides : 6
+  const counts = Array.from({ length: rounds }, (_, i) => n * (i + 1))
   const rows = roundsFromCounts(counts, { stagger: !hexagon })
   const width = counts[counts.length - 1] / (Math.PI * st)
   const realD = Math.max(width, (2 * rounds) / row)
   return done(
-    hexagon ? 'Hexágono plano' : 'Círculo plano',
+    hexagon ? POLY_NAMES[n] : 'Círculo plano',
     [{
       id: 's1',
       title: 'Instrucciones',
       intro: hexagon
-        ? 'Los aumentos van siempre en el mismo sitio, así se forman las 6 esquinas.'
+        ? `Los aumentos van siempre en el mismo sitio, así se forman las ${n} esquinas.${n < 6 ? ' Si la pieza se curva un poco hacia arriba, tejer un poco más flojo lo arregla.' : ''}${n > 6 ? ' Si los bordes se ondulan, teje un poco más apretado.' : ''}`
         : 'Los aumentos se alternan de sitio en cada vuelta para que el círculo quede redondo.',
       rows,
       outro: 'Final: haz 1 punto deslizado, corta la hebra y escóndela (o déjala larga si vas a coser la pieza).',
     }],
-    { type: 'radial', rowIds: rows.map((r) => r.id), rounds: rows.map((r) => r.tokens), polygon: hexagon ? 6 : 0 },
+    { type: 'radial', rowIds: rows.map((r) => r.id), rounds: rows.map((r) => r.tokens), polygon: hexagon ? n : 0 },
     `Medida aproximada: ${fmt(realD)} cm de ancho.`,
     total(rows),
     gauge,
@@ -232,7 +235,7 @@ export function edgeRow(prev, target) {
 }
 
 /** Filas a partir de los anchos deseados (el primero lo da `first`). */
-function rowsFromWidths(widths, first, prefix = 'f') {
+export function rowsFromWidths(widths, first, prefix = 'f') {
   const rows = [makeRow({ id: `${prefix}1`, label: 'F1', ...first })]
   let prev = first.count
   for (let i = 1; i < widths.length; i++) {
@@ -252,7 +255,7 @@ function rowsFromWidths(widths, first, prefix = 'f') {
   return rows
 }
 
-const tipStart = () => ({
+export const tipStart = () => ({
   count: 2,
   tokens: repeat('sc', 2),
   text: 'Cad 3. Empezando en la 2ª cad desde la aguja: 2 pb (2)',
@@ -349,4 +352,120 @@ export function star({ points, diameter, gauge, tip = 'punta' }) {
   )
 }
 
-export { distribute }
+
+/** Medio círculo tejido en filas de ida y vuelta desde el centro. */
+export function semicircle({ diameter, gauge }) {
+  const { st, row } = perCm(gauge)
+  const n = Math.max(2, Math.round((diameter / 2) * row))
+  const rows = [makeRow({
+    id: 'f1', label: 'F1', count: 3, tokens: repeat('sc', 3),
+    text: 'Anillo mágico, 1 cad y 3 pb dentro del anillo. No lo cierres del todo (3)',
+    long: 'Haz un anillo mágico, 1 cadeneta y teje dentro 3 puntos bajos. Tira de la hebra suelta para cerrarlo, pero no unas el último punto con el primero: se teje en filas, no en vueltas. Tendrás 3 puntos.',
+  })]
+  let prev = 3
+  for (let i = 2; i <= n; i++) {
+    const tokens = distribute(prev, prev + 3, i % 2 ? 0.5 : 0)
+    const count = sumProduced(tokens)
+    rows.push(makeRow({
+      id: `f${i}`, label: `F${i}`, tokens, count,
+      text: `1 cad, gira. ${plainShort(tokens)} (${count})`,
+      long: `Haz 1 cadeneta y da la vuelta al tejido. Haz ${plainLong(tokens)}. Tendrás ${count} puntos.`,
+    }))
+    prev = count
+  }
+  return done(
+    'Medio círculo',
+    [{ id: 's1', title: 'Instrucciones', intro: 'Es como un círculo pero con la mitad de aumentos, tejido en filas de ida y vuelta.', rows, outro: 'Final: corta la hebra y escóndela, o déjala larga para coser.' }],
+    { type: 'radial', half: true, rowIds: rows.map((r) => r.id), rounds: rows.map((r) => r.tokens) },
+    `Medida aproximada: ${fmt(Math.max(prev / (Math.PI * st) * 2, (2 * n) / row))} cm de ancho × ${fmt(n / row)} cm de alto.`,
+    total(rows),
+    gauge,
+  )
+}
+
+/** Aro plano (anillo con agujero en el medio), tejido en vueltas sobre una cadeneta cerrada. */
+export function flatRing({ diameter, hole, gauge }) {
+  const { st, row } = perCm(gauge)
+  const start = Math.max(6, Math.round((Math.PI * hole * st) / 6) * 6)
+  const rounds = Math.max(1, Math.round(((diameter - hole) / 2) * row))
+  const counts = Array.from({ length: rounds }, (_, i) => start + 6 * i)
+  const rows = [makeRow({
+    id: 'r1', label: 'V1', count: start, tokens: repeat('sc', start),
+    text: `Cad ${start}, únela con 1 pd a la primera formando un aro. 1 pb en cada cad (${start})`,
+    long: `Teje ${start} cadenetas y únelas con un punto deslizado a la primera, sin torcerla. Haz 1 punto bajo en cada cadeneta. Tendrás ${start} puntos.`,
+  })]
+  for (let i = 1; i < counts.length; i++) {
+    rows.push(tokenRow({ id: `r${i + 1}`, label: `V${i + 1}`, tokens: distribute(counts[i - 1], counts[i], i % 2 ? 0.5 : 0) }))
+  }
+  return done(
+    'Aro plano',
+    [{ id: 's1', title: 'Instrucciones', intro: closeRound, rows, outro: 'Final: haz 1 punto deslizado, corta la hebra y escóndela.' }],
+    { type: 'radial', inner: Math.max(1, Math.round(hole * row / 2)), rowIds: rows.map((r) => r.id), rounds: rows.map((r) => r.tokens) },
+    `Medida aproximada: ${fmt(counts[counts.length - 1] / (Math.PI * st))} cm por fuera, con un agujero de ${fmt(start / (Math.PI * st))} cm.`,
+    total(rows),
+    gauge,
+  )
+}
+
+/** Rombo: crece desde una punta hasta el medio y vuelve a cerrarse. */
+export function rhombus({ width, height, gauge }) {
+  const { st, row } = perCm(gauge)
+  const n = Math.max(4, Math.round(height * row))
+  const W = Math.max(3, Math.round(width * st))
+  const widths = Array.from({ length: n }, (_, i) => {
+    const t = i / (n - 1)
+    return Math.max(2, Math.round(2 + (W - 2) * (1 - Math.abs(2 * t - 1))))
+  })
+  const rows = rowsFromWidths(widths, tipStart())
+  return done(
+    'Rombo',
+    [{ id: 's1', title: 'Instrucciones', intro: 'Se empieza por una punta, se aumenta hasta el medio y luego se disminuye hasta la otra punta.', rows, outro: 'Final: corta la hebra y escóndela, o déjala larga para coser.' }],
+    rowsChart(rows, 0),
+    `Medida aproximada: ${fmt(Math.max(...rows.map((r) => r.count)) / st)} cm de ancho × ${fmt(n / row)} cm de alto.`,
+    total(rows),
+    gauge,
+  )
+}
+
+/** Corazón plano: base en punta tejida en filas y dos lóbulos redondeados. */
+export function flatHeart({ width, gauge }) {
+  const { st, row } = perCm(gauge)
+  let W = Math.max(6, Math.round(width * st))
+  if (W % 2) W++
+  const half = W / 2
+  const nBase = Math.max(3, Math.round(width * 0.62 * row))
+  const widths = Array.from({ length: nBase }, (_, i) => Math.max(2, Math.round(2 + ((W - 2) * Math.pow(i / (nBase - 1), 0.8)))))
+  widths[widths.length - 1] = W
+  const base = rowsFromWidths(widths, tipStart(), 'b')
+  const nLobe = Math.max(2, Math.round(width * 0.27 * row))
+  const lw = Array.from({ length: nLobe }, (_, i) => {
+    const t = (i + 1) / (nLobe + 0.4)
+    return Math.max(1, Math.round(half * Math.sqrt(Math.max(0, 1 - t * t))))
+  })
+  const lobe = rowsFromWidths([half, ...lw], {
+    count: half, tokens: repeat('sc', half),
+    text: `1 cad, gira. 1 pb en cada uno de los siguientes ${half} puntos (${half})`,
+    long: `Haz 1 cadeneta, da la vuelta al tejido y haz 1 punto bajo en cada uno de los siguientes ${half} puntos (la mitad de la fila). Tendrás ${half} puntos.`,
+  }, 'l')
+  lobe.forEach((r, i) => { r.label = `F${nBase + i + 1}` })
+  const realW = Math.max(...base.map((r) => r.count)) / st
+  return {
+    ...done(
+      'Corazón plano',
+      [
+        { id: 's1', title: 'Punta y base', intro: 'Se empieza por la punta de abajo y se ensancha hasta el ancho total.', rows: base, outro: 'No cortes la hebra: sigue con el primer lóbulo.', chart: rowsChart(base, 0) },
+        {
+          id: 's2', title: 'Lóbulos (haz 2)', repeat: 2,
+          intro: `Cada lóbulo se teje sobre la mitad de la última fila (${half} puntos).`,
+          rows: lobe,
+          outro: 'Lóbulo 1: corta la hebra. Lóbulo 2: une el hilo en el primer punto libre de la última fila de la base y repite estas filas. Al final, si quieres, haz una vuelta de pb alrededor de todo el corazón para emparejar el borde.',
+          chart: { ...rowsChart(lobe, 0), start: nBase },
+        },
+      ],
+      null,
+      `Medida aproximada: ${fmt(realW)} cm de ancho × ${fmt((nBase + nLobe + 1) / row)} cm de alto.`,
+      total(base) + 2 * total(lobe),
+      gauge,
+    ),
+  }
+}

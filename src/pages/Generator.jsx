@@ -7,6 +7,7 @@ import { createPattern, useSettings, updateSettings } from '../store.js'
 import { fmt } from '../engine/builder.js'
 
 function ParamField({ def, value, onChange, params }) {
+  if (def.type === 'data') return null
   if (def.type === 'check') {
     return (
       <label className="switch">
@@ -51,7 +52,7 @@ export default function Generator({ shapeId, query }) {
   const [gauge, setGauge] = useState(settings.gauge)
   const result = useMemo(() => (shape ? generate(shape.id, params, gauge) : { error: 'Figura desconocida' }), [shape, params, gauge])
 
-  if (!shape) return <div className="page"><p>No encontré esa figura. <a href="#/crear">Volver</a></p></div>
+  if (!shape || shape.id === 'grafico') return <div className="page"><p>No encontré esa figura. <a href="#/crear">Volver</a> · <a href="#/graficos">Ir a Pixel art</a></p></div>
 
   const model = shape.id === 'muneco' ? MODELS[params.modelo] : null
   const title = model?.name || preset?.name || shape.name
