@@ -34,10 +34,10 @@ export default function MyPatterns() {
   return (
     <div className="page">
       <h1>Mis patrones</h1>
-      {cloud.ready && (cloud.user ? (
+      {(cloud.key ? (
         <p className="hint">☁ Guardados en la nube · <CloudStatus cloud={cloud} /></p>
       ) : (
-        <p className="panel">Tus patrones están solo en este aparato. <a href="#/cuenta">Entra con tu correo</a> para verlos también en tus otros aparatos.</p>
+        <p className="panel">Tus patrones están solo en este aparato. <a href="#/cuenta">Activa la sincronización</a> para verlos también en tus otros aparatos.</p>
       ))}
       {patterns.length === 0 ? (
         <div className="empty">

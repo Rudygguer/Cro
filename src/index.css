@@ -227,3 +227,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--azul); bord
   .account-chip { margin-left: auto; order: 1; font-size: 0.8rem; }
   .nav { order: 2; }
 }
+
+.key-row { display: flex; gap: 0.5rem; }
+.key-row input { flex: 1; }
+.key-row .btn { flex: none; }

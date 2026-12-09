@@ -1,6 +1,7 @@
-// Cuenta y sincronización con la nube (Supabase).
-// La dirección y la clave publicable están hechas para ir en una página pública:
-// la base de datos solo deja a cada persona ver y cambiar sus propios patrones.
+// Sincronización con la nube (Supabase) usando una clave de sincronización.
+// No hay cuentas ni correos: quien conoce la clave ve esos patrones. La base de
+// datos solo guarda una huella de la clave, y la tabla no se puede leer
+// directamente; solo con las funciones crochet_pull / crochet_push y la clave.
 import { useSyncExternalStore } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { localSnapshot, applyRemote, onLocalChange } from './store.js'
@@ -8,14 +9,24 @@ import { plan } from './syncPlan.js'
 
 const SUPABASE_URL = 'https://pueazivfmzlfmhyqfkij.supabase.co'
 const SUPABASE_KEY = 'sb_publishable_191dRgcYLSus3Wn800dBUw_BmP8lZZP'
+const KEY_STORAGE = 'crochet.clave.v1'
+export const MIN_KEY = 12
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { flowType: 'implicit', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 })
 
-// ---------- Estado de la cuenta ----------
+function readKey() {
+  try {
+    return localStorage.getItem(KEY_STORAGE) || null
+  } catch {
+    return null
+  }
+}
 
-let state = { ready: false, user: null, status: 'idle', lastSync: null, error: null }
+// ---------- Estado ----------
+
+let state = { key: readKey(), status: 'idle', lastSync: null, error: null, remoteCount: null }
 const listeners = new Set()
 const set = (change) => {
   state = { ...state, ...change }
@@ -27,30 +38,34 @@ const subscribe = (l) => {
 }
 export const useCloud = () => useSyncExternalStore(subscribe, () => state)
 
-supabase.auth.onAuthStateChange((_event, session) => {
-  const user = session?.user ?? null
-  const changed = user?.id !== state.user?.id
-  set({ ready: true, user })
-  if (user && changed) scheduleSync(0)
-})
-
-/** Envía el enlace para entrar al correo indicado. */
-export async function sendLoginLink(email) {
-  const redirect = window.location.origin + window.location.pathname
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: redirect } })
-  if (error) throw new Error(translate(error.message))
+/** Activa la sincronización en este aparato con la clave dada. */
+export async function connect(key) {
+  const k = key.trim()
+  if (k.length < MIN_KEY) throw new Error(`La clave debe tener al menos ${MIN_KEY} caracteres.`)
+  try {
+    localStorage.setItem(KEY_STORAGE, k)
+  } catch {
+    // sin localStorage: la clave dura mientras la página esté abierta
+  }
+  set({ key: k, lastSync: null, error: null, remoteCount: null })
+  await sync()
+  if (state.status === 'error') throw new Error(state.error)
 }
 
-export async function signOut() {
-  await supabase.auth.signOut()
-  set({ status: 'idle', lastSync: null, error: null })
+/** Deja de sincronizar en este aparato (los patrones se quedan aquí y en la nube). */
+export function disconnect() {
+  try {
+    localStorage.removeItem(KEY_STORAGE)
+  } catch {
+    // nada que hacer
+  }
+  clearTimeout(timer)
+  set({ key: null, status: 'idle', lastSync: null, error: null, remoteCount: null })
 }
 
 function translate(msg) {
-  if (/rate limit|too many|seconds/i.test(msg)) return 'Pediste demasiados enlaces seguidos. Espera unos minutos y vuelve a intentarlo.'
-  if (/invalid.*email|email.*invalid/i.test(msg)) return 'Ese correo no parece válido.'
-  if (/not authorized|not allowed/i.test(msg)) return 'Este correo no está autorizado para recibir enlaces.'
-  if (/fetch|network/i.test(msg)) return 'No hay conexión a internet.'
+  if (/fetch|network|Failed to/i.test(msg)) return 'No hay conexión a internet. Se sincronizará cuando vuelva.'
+  if (/al menos/i.test(msg)) return msg
   return msg
 }
 
@@ -62,13 +77,14 @@ let running = false
 let again = false
 
 function scheduleSync(delay = 1500) {
-  if (!state.user) return
+  if (!state.key) return
   clearTimeout(timer)
   timer = setTimeout(sync, delay)
 }
 
 export async function sync() {
-  if (!state.user) return
+  const key = state.key
+  if (!key) return
   if (running) {
     again = true
     return
@@ -76,15 +92,21 @@ export async function sync() {
   running = true
   set({ status: 'syncing', error: null })
   try {
-    const { data: rows, error } = await supabase.from('patterns').select('id, data, updated_at, deleted')
+    const { data: rows, error } = await supabase.rpc('crochet_pull', { p_key: key })
     if (error) throw error
     const { upserts, removals, toPush, pushedDeletes } = plan(localSnapshot(), rows)
-    if (toPush.length) {
-      const { error: upErr } = await supabase.from('patterns').upsert(toPush)
+    for (let i = 0; i < toPush.length; i += 200) {
+      const { error: upErr } = await supabase.rpc('crochet_push', { p_key: key, p_rows: toPush.slice(i, i + 200) })
       if (upErr) throw upErr
     }
+    if (state.key !== key) return // se desconectó mientras tanto
     applyRemote({ upserts, removals, pushedDeletes })
-    set({ status: 'ok', lastSync: new Date() })
+    const alive = new Set(rows.filter((r) => !r.deleted).map((r) => r.id))
+    for (const p of toPush) {
+      if (p.deleted) alive.delete(p.id)
+      else alive.add(p.id)
+    }
+    set({ status: 'ok', lastSync: new Date(), remoteCount: alive.size })
   } catch (e) {
     set({ status: 'error', error: translate(e.message || String(e)) })
   } finally {
@@ -105,3 +127,4 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => {
   if (document.visibilityState === 'visible') scheduleSync(0)
 }, 60_000)
+if (state.key) scheduleSync(0)

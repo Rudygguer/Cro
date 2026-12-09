@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useCloud, sendLoginLink, signOut, sync } from '../cloud.js'
+import { useCloud, connect, disconnect, sync, MIN_KEY } from '../cloud.js'
 
 const timeAgo = (d) => {
   if (!d) return ''
@@ -16,20 +16,20 @@ export function CloudStatus({ cloud }) {
   return null
 }
 
-export default function Account({ linkError }) {
+export default function Account() {
   const cloud = useCloud()
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [key, setKey] = useState('')
+  const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(linkError || '')
+  const [error, setError] = useState('')
 
   const submit = async (e) => {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
-      await sendLoginLink(email.trim())
-      setSent(true)
+      await connect(key)
+      setKey('')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -37,21 +37,25 @@ export default function Account({ linkError }) {
     }
   }
 
-  if (!cloud.ready) return <div className="page"><p className="hint">Cargando…</p></div>
-
-  if (cloud.user) {
+  if (cloud.key) {
     return (
       <div className="page account">
-        <h1>Mi cuenta</h1>
+        <h1>Sincronización</h1>
         <section className="panel">
-          <p>Entraste como <strong>{cloud.user.email}</strong>.</p>
-          <p>Tus patrones se guardan en la nube y aparecen en todos los aparatos donde entres con este correo.</p>
+          <p><strong>☁ Sincronización activada en este aparato.</strong></p>
+          {cloud.remoteCount !== null && (
+            <p>Hay {cloud.remoteCount} patrón{cloud.remoteCount === 1 ? '' : 'es'} guardado{cloud.remoteCount === 1 ? '' : 's'} en la nube con tu clave.</p>
+          )}
           <p className="hint"><CloudStatus cloud={cloud} /></p>
+          <p className="hint">
+            Para ver tus patrones en otro aparato, abre la página allí, entra a <strong>Sincronizar</strong> y escribe la misma clave.
+          </p>
           <div className="counter-actions">
             <button className="btn ghost" onClick={sync}>Sincronizar ahora</button>
-            <button className="btn ghost danger-btn" onClick={signOut}>Cerrar sesión</button>
+            <button className="btn ghost danger-btn" onClick={() => confirm('¿Dejar de sincronizar en este aparato? Tus patrones se quedan aquí y en la nube.') && disconnect()}>
+              Dejar de sincronizar aquí
+            </button>
           </div>
-          <p className="hint">Si cierras sesión, los patrones se quedan en este aparato, pero los cambios ya no se sincronizan.</p>
         </section>
       </div>
     )
@@ -59,30 +63,41 @@ export default function Account({ linkError }) {
 
   return (
     <div className="page account">
-      <h1>Guarda tus patrones en la nube</h1>
+      <h1>Sincroniza tus aparatos</h1>
       <section className="panel">
-        {sent ? (
-          <>
-            <h2>📬 Revisa tu correo</h2>
-            <p>Te mandamos un enlace a <strong>{email}</strong>. Ábrelo <strong>en este aparato</strong> y entrarás automáticamente.</p>
-            <p className="hint">Si no llega en unos minutos, revisa la carpeta de spam o correo no deseado.</p>
-            <button className="btn ghost" onClick={() => setSent(false)}>Usar otro correo</button>
-          </>
-        ) : (
-          <form onSubmit={submit}>
-            <p>Entra con tu correo para ver tus patrones en el celular y en la computadora. No necesitas contraseña: te llega un enlace para entrar.</p>
-            <label className="field">
-              <span>Tu correo</span>
-              <input type="email" required autoComplete="email" inputMode="email" placeholder="tucorreo@ejemplo.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
-            {error && <p className="error">{error}</p>}
-            <div className="counter-actions">
-              <button className="btn big" disabled={busy}>{busy ? 'Enviando…' : 'Enviarme el enlace'}</button>
+        <form onSubmit={submit}>
+          <p>
+            Inventa una <strong>clave de sincronización</strong> y escríbela en cada aparato donde uses la página
+            (celular, computadora…). Todos los aparatos con la misma clave comparten los mismos patrones.
+          </p>
+          <label className="field">
+            <span>Tu clave (mínimo {MIN_KEY} caracteres)</span>
+            <div className="key-row">
+              <input
+                type={show ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                minLength={MIN_KEY}
+                placeholder="Por ejemplo: gato-azul-tejiendo-27"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+              />
+              <button type="button" className="btn ghost" onClick={() => setShow((s) => !s)}>{show ? 'Ocultar' : 'Ver'}</button>
             </div>
-          </form>
-        )}
+          </label>
+          {error && <p className="error">{error}</p>}
+          <button className="btn big" disabled={busy || key.trim().length < MIN_KEY}>{busy ? 'Conectando…' : 'Sincronizar este aparato'}</button>
+        </form>
       </section>
-      <p className="hint">Los patrones que ya tienes en este aparato se subirán a tu cuenta al entrar.</p>
+      <section className="panel">
+        <h2>Importante</h2>
+        <ul className="steps">
+          <li>Usa una clave larga y difícil de adivinar, y no la compartas: quien la tenga puede ver tus patrones.</li>
+          <li><strong>Anótala en un lugar seguro.</strong> No hay forma de recuperarla: si la olvidas, tus patrones siguen en tus aparatos, pero tendrás que crear una clave nueva.</li>
+          <li>Los patrones que ya tienes en este aparato se suben al conectar.</li>
+          <li>Si escribes la clave con un error, se creará un espacio vacío nuevo. Revisa que en todos los aparatos sea exactamente igual (mayúsculas incluidas).</li>
+        </ul>
+      </section>
     </div>
   )
 }
