@@ -1,0 +1,69 @@
+import { useEffect, useSyncExternalStore } from 'react'
+import Home from './pages/Home.jsx'
+import Catalog from './pages/Catalog.jsx'
+import Generator from './pages/Generator.jsx'
+import MyPatterns from './pages/MyPatterns.jsx'
+import PatternDetail from './pages/PatternDetail.jsx'
+import Glossary from './pages/Glossary.jsx'
+import Learn from './pages/Learn.jsx'
+import Graphs from './pages/Graphs.jsx'
+
+// Rutas con "#" para que funcione en cualquier hosting estático.
+const subscribe = (cb) => {
+  window.addEventListener('hashchange', cb)
+  return () => window.removeEventListener('hashchange', cb)
+}
+const useHash = () => useSyncExternalStore(subscribe, () => window.location.hash || '#/')
+
+function route(hash) {
+  const [path, qs] = hash.slice(1).split('?')
+  const parts = path.split('/').filter(Boolean)
+  const query = new URLSearchParams(qs || '')
+  switch (parts[0]) {
+    case undefined: return { nav: 'inicio', el: <Home /> }
+    case 'crear': return parts[1]
+      ? { nav: 'crear', el: <Generator key={hash} shapeId={parts[1]} query={query} /> }
+      : { nav: 'crear', el: <Catalog /> }
+    case 'patrones': return { nav: 'patrones', el: <MyPatterns /> }
+    case 'patron': return { nav: 'patrones', el: <PatternDetail key={parts[1]} id={parts[1]} /> }
+    case 'glosario': return { nav: 'glosario', el: <Glossary /> }
+    case 'aprende': return { nav: 'aprende', el: <Learn /> }
+    case 'graficos': return { nav: 'graficos', el: <Graphs /> }
+    default: return { nav: '', el: <div className="page"><p>Página no encontrada. <a href="#/">Ir al inicio</a></p></div> }
+  }
+}
+
+const NAV = [
+  ['inicio', '#/', 'Inicio'],
+  ['crear', '#/crear', 'Crear'],
+  ['graficos', '#/graficos', 'Gráficos'],
+  ['patrones', '#/patrones', 'Mis patrones'],
+  ['glosario', '#/glosario', 'Glosario'],
+]
+
+export default function App() {
+  const hash = useHash()
+  const { nav, el } = route(hash)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [hash])
+  return (
+    <>
+      <header className="topbar">
+        <a href="#/" className="brand">
+          <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="24" fill="var(--vino)" />
+            <path d="M14 26c10 6 26 6 36 0M12 36c12 7 28 7 40 0M22 12c-4 12-4 28 0 40M42 12c4 12 4 28 0 40" stroke="#fff" strokeWidth="2.5" fill="none" opacity=".85" />
+          </svg>
+          Crochet
+        </a>
+        <nav className="nav">
+          {NAV.map(([id, href, label]) => (
+            <a key={id} href={href} className={nav === id ? 'active' : ''}>{label}</a>
+          ))}
+        </nav>
+      </header>
+      <main>{el}</main>
+    </>
+  )
+}

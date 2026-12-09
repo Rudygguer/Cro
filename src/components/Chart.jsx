@@ -1,0 +1,277 @@
+// Diagramas de símbolos en SVG.
+import { PRODUCES } from '../engine/notation.js'
+
+const GAP = 16
+
+/** Símbolo de un punto dibujado "hacia arriba" y luego girado. */
+export function Symbol({ k, x = 0, y = 0, angle = 0, size = 10, active }) {
+  const s = size / 2
+  const stroke = active ? 'var(--vino)' : 'var(--azul)'
+  let d
+  if (k === 'sc') d = `M${-s * 0.7},${-s * 0.7}L${s * 0.7},${s * 0.7}M${s * 0.7},${-s * 0.7}L${-s * 0.7},${s * 0.7}`
+  else if (k === 'inc') d = `M${-s},${-s}L0,${s}L${s},${-s}`
+  else if (k === 'dec') d = `M${-s},${s}L0,${-s}L${s},${s}`
+  else if (k === 'sc3') d = `M${-s},${-s}L0,${s}L${s},${-s}M0,${s}L0,${-s}`
+  else if (k === 'ch') return <ellipse cx={x} cy={y} rx={s * 0.9} ry={s * 0.5} transform={`rotate(${angle} ${x} ${y})`} fill="none" stroke={stroke} strokeWidth={1.4} />
+  return (
+    <path
+      d={d}
+      transform={`translate(${x} ${y}) rotate(${angle})`}
+      fill="none"
+      stroke={stroke}
+      strokeWidth={active ? 2 : 1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  )
+}
+
+/** Posiciona cada token según los puntos que produce. place(j, n) → {x, y, angle} del punto j de n. */
+function layoutTokens(tokens, place) {
+  const n = tokens.reduce((a, t) => a + PRODUCES[t.k], 0)
+  let p = 0
+  return tokens.map((t) => {
+    const m = PRODUCES[t.k]
+    const pos = place(p + (m - 1) / 2, n, t)
+    p += m
+    return { ...pos, k: t.k }
+  })
+}
+
+function Frame({ size, children, label }) {
+  const [w, h] = size
+  return (
+    <svg className="chart" viewBox={`${-w / 2} ${-h / 2} ${w} ${h}`} role="img" aria-label={label}>
+      {children}
+    </svg>
+  )
+}
+
+function RadialChart({ chart, active, onSelect }) {
+  const R = chart.rounds.length * GAP + GAP
+  return (
+    <Frame size={[2 * R + 10, 2 * R + 10]} label="Diagrama en vueltas">
+      {chart.rounds.map((tokens, i) => {
+        const r = (i + 0.6) * GAP
+        const on = chart.rowIds[i] === active
+        const items = layoutTokens(tokens, (j, n) => {
+          const a = (2 * Math.PI * (j + 0.5)) / n - Math.PI / 2
+          return { x: r * Math.cos(a), y: r * Math.sin(a), angle: (a * 180) / Math.PI + 90 }
+        })
+        const size = Math.min(GAP * 0.75, ((2 * Math.PI * r) / tokens.length) * 0.8)
+        return (
+          <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row">
+            <circle r={r} className={on ? 'ring on' : 'ring'} />
+            {items.map((it, j) => <Symbol key={j} {...it} size={size} active={on} />)}
+          </g>
+        )
+      })}
+      <circle r={GAP * 0.25} fill="none" stroke="var(--azul)" strokeWidth={1.5} />
+    </Frame>
+  )
+}
+
+function SquareChart({ chart, active, onSelect }) {
+  const R = chart.rounds.length * GAP + GAP
+  const onSquare = (u, h) => {
+    // u ∈ [0,1): empieza arriba al centro y va en sentido horario
+    const t = ((u % 1) + 1) % 1 * 8
+    const seg = Math.floor(t)
+    const f = t - seg
+    const pts = [[0, -h], [h, -h], [h, 0], [h, h], [0, h], [-h, h], [-h, 0], [-h, -h], [0, -h]]
+    const [x0, y0] = pts[seg]
+    const [x1, y1] = pts[seg + 1]
+    const x = x0 + (x1 - x0) * f
+    const y = y0 + (y1 - y0) * f
+    return { x, y, angle: (Math.atan2(y, x) * 180) / Math.PI + 90 }
+  }
+  return (
+    <Frame size={[2 * R + 10, 2 * R + 10]} label="Diagrama del cuadrado">
+      {chart.rounds.map((tokens, i) => {
+        const r = i + 1
+        const h = (i + 0.7) * GAP
+        const on = chart.rowIds[i] === active
+        const items = layoutTokens(tokens, (j) => onSquare(1 / 8 + (j - r) / (8 * r), h))
+        return (
+          <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row">
+            <rect x={-h} y={-h} width={2 * h} height={2 * h} className={on ? 'ring on' : 'ring'} />
+            {items.map((it, j) => <Symbol key={j} {...it} size={Math.min(GAP * 0.7, (8 * h) / tokens.length)} active={on} />)}
+          </g>
+        )
+      })}
+      <circle r={GAP * 0.25} fill="none" stroke="var(--azul)" strokeWidth={1.5} />
+    </Frame>
+  )
+}
+
+function OvalChart({ chart, active, onSelect }) {
+  const sw = GAP * 0.9
+  const hs = (chart.side * sw) / 2
+  const R = chart.rounds.length * GAP + GAP
+  return (
+    <Frame size={[2 * (hs + R) + 10, 2 * R + 10]} label="Diagrama del óvalo">
+      {Array.from({ length: chart.side + 2 }, (_, j) => (
+        <Symbol key={j} k="ch" x={-hs - sw / 2 + j * sw} y={0} size={sw * 0.9} />
+      ))}
+      {chart.rounds.map((tokens, i) => {
+        const r = (i + 0.7) * GAP
+        const on = chart.rowIds[i] === active
+        // cuántos puntos produce cada tramo
+        const per = {}
+        for (const t of tokens) per[t.seg] = (per[t.seg] || 0) + PRODUCES[t.k]
+        const endA = (per.A1 || 0) + (per.A2 || 0)
+        const seen = {}
+        const items = tokens.map((t) => {
+          const m = PRODUCES[t.k]
+          const j0 = seen[t.seg] || 0
+          seen[t.seg] = j0 + m
+          const j = j0 + (m - 1) / 2
+          let x, y, a
+          if (t.seg === 'S1' || t.seg === 'S2') {
+            const n = per[t.seg]
+            const f = (j + 0.5) / n
+            x = t.seg === 'S1' ? -hs + 2 * hs * f : hs - 2 * hs * f
+            y = t.seg === 'S1' ? r : -r
+            a = t.seg === 'S1' ? 180 : 0
+            return { k: t.k, x, y, angle: a }
+          }
+          let deg
+          if (t.seg === 'B') deg = -90 + ((j + 0.5) * 180) / per.B
+          else if (t.seg === 'A1') deg = 180 + ((j + 0.5) * 180) / endA
+          else deg = 90 + ((j + 0.5) * 180) / endA
+          const rad = (deg * Math.PI) / 180
+          const cx = t.seg === 'B' ? hs : -hs
+          x = cx + r * Math.cos(rad)
+          y = -r * Math.sin(rad)
+          return { k: t.k, x, y, angle: 90 - deg }
+        })
+        const path = `M${-hs},${-r}L${hs},${-r}A${r},${r} 0 0 1 ${hs},${r}L${-hs},${r}A${r},${r} 0 0 1 ${-hs},${-r}Z`
+        return (
+          <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row">
+            <path d={path} className={on ? 'ring on' : 'ring'} />
+            {items.map((it, j) => <Symbol key={j} {...it} size={GAP * 0.65} active={on} />)}
+          </g>
+        )
+      })}
+    </Frame>
+  )
+}
+
+function RowsChart({ chart, active, onSelect }) {
+  const sw = GAP * 0.9
+  const maxW = Math.max(...chart.rows.map((t) => t.reduce((a, x) => a + PRODUCES[x.k], 0)), chart.foundation + 1)
+  const W = maxW * sw + 70
+  const H = (chart.rows.length + 1) * GAP + 20
+  return (
+    <Frame size={[W, H]} label="Diagrama en filas">
+      {chart.foundation > 0 &&
+        Array.from({ length: chart.foundation + 1 }, (_, j) => (
+          <Symbol key={j} k="ch" x={(j - chart.foundation / 2) * sw} y={H / 2 - 12} size={sw * 0.9} />
+        ))}
+      {chart.rows.map((tokens, i) => {
+        const y = H / 2 - 12 - (i + 1) * GAP
+        const on = chart.rowIds[i] === active
+        const n = tokens.reduce((a, x) => a + PRODUCES[x.k], 0)
+        const rtl = i % 2 === 1
+        const items = layoutTokens(tokens, (j) => {
+          const jj = rtl ? n - 1 - j : j
+          return { x: (jj - (n - 1) / 2) * sw, y, angle: 0 }
+        })
+        return (
+          <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row">
+            <rect x={(-n / 2) * sw - 4} y={y - GAP / 2} width={n * sw + 8} height={GAP} rx={4} className={on ? 'band on' : 'band'} />
+            <text x={-W / 2 + 4} y={y + 4} className="chart-label">{rtl ? '←' : '→'} {i + 1}</text>
+            {items.map((it, j) => <Symbol key={j} {...it} size={sw * 0.7} active={on} />)}
+          </g>
+        )
+      })}
+    </Frame>
+  )
+}
+
+function StarChart({ chart, active, onSelect }) {
+  const c = chart.center.length
+  const nP = chart.pointRows.length
+  const R = (c + nP) * GAP + GAP
+  const sw = GAP * 0.85
+  const last = chart.center[c - 1].reduce((a, x) => a + PRODUCES[x.k], 0)
+  const per = last / chart.points
+  return (
+    <Frame size={[2 * R, 2 * R]} label="Diagrama de la estrella">
+      {chart.center.map((tokens, i) => {
+        const r = (i + 0.6) * GAP
+        const on = chart.centerIds[i] === active
+        const items = layoutTokens(tokens, (j, n) => {
+          const a = (2 * Math.PI * (j + 0.5)) / n - Math.PI / 2
+          return { x: r * Math.cos(a), y: r * Math.sin(a), angle: (a * 180) / Math.PI + 90 }
+        })
+        return (
+          <g key={i} onClick={() => onSelect?.(chart.centerIds[i])} className="chart-row">
+            <circle r={r} className={on ? 'ring on' : 'ring'} />
+            {items.map((it, j) => <Symbol key={j} {...it} size={Math.min(GAP * 0.7, ((2 * Math.PI * r) / tokens.length) * 0.8)} active={on} />)}
+          </g>
+        )
+      })}
+      {Array.from({ length: chart.points }, (_, p) => {
+        const theta = (2 * Math.PI * (p * per + per / 2)) / last - Math.PI / 2
+        const ux = Math.cos(theta)
+        const uy = Math.sin(theta)
+        return (
+          <g key={p}>
+            {chart.pointRows.map((tokens, i) => {
+              const r = (c + i + 0.6) * GAP
+              const on = p === 0 && chart.pointIds[i] === active
+              const n = tokens.reduce((a, x) => a + PRODUCES[x.k], 0)
+              const items = layoutTokens(tokens, (j) => {
+                const off = (j - (n - 1) / 2) * sw
+                return { x: ux * r - uy * off, y: uy * r + ux * off, angle: (theta * 180) / Math.PI + 90 }
+              })
+              return (
+                <g key={i} onClick={() => onSelect?.(chart.pointIds[i])} className="chart-row">
+                  {items.map((it, j) => <Symbol key={j} {...it} size={sw * 0.7} active={on} />)}
+                </g>
+              )
+            })}
+          </g>
+        )
+      })}
+    </Frame>
+  )
+}
+
+/** Silueta de una pieza 3D: cada banda es una vuelta y su ancho es proporcional a sus puntos. */
+function ProfileChart({ chart, active, onSelect }) {
+  const max = Math.max(...chart.counts)
+  const half = 130
+  const k = half / max
+  const n = chart.counts.length
+  const H = n * GAP + 20
+  const W = 2 * half + 110
+  const top = -H / 2 + 10
+  return (
+    <Frame size={[W, H]} label="Silueta de la pieza por vueltas">
+      {chart.counts.map((c, i) => {
+        const w = c * k
+        const y = top + i * GAP
+        const on = chart.rowIds[i] === active
+        const changed = i === 0 || c !== chart.counts[i - 1]
+        const blo = chart.blo.includes(i)
+        return (
+          <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row">
+            <rect x={-w} y={y} width={2 * w} height={GAP - 2} rx={Math.min(6, w)} className={on ? 'band on' : 'band'} strokeDasharray={blo ? '4 3' : undefined} />
+            <text x={-half - 50} y={y + GAP / 2 + 3} className="chart-label">V{i + 1}</text>
+            {(changed || on) && <text x={half + 8} y={y + GAP / 2 + 3} className="chart-label">{c}</text>}
+          </g>
+        )
+      })}
+    </Frame>
+  )
+}
+
+const CHARTS = { radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart }
+
+export default function Chart({ chart, active, onSelect }) {
+  const C = CHARTS[chart?.type]
+  if (!C) return null
+  return <C chart={chart} active={active} onSelect={onSelect} />
+}
