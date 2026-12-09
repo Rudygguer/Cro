@@ -1,5 +1,5 @@
 import ShapeIcon from '../components/ShapeIcon.jsx'
-import { CATEGORIES, SHAPES, PRESETS } from '../engine/shapes.js'
+import { CATEGORIES, SHAPES, PRESETS, MODELS } from '../engine/shapes.js'
 
 export default function Catalog() {
   return (
@@ -10,7 +10,15 @@ export default function Catalog() {
           <h2>{cat.name}</h2>
           <p className="hint">{cat.description}</p>
           <div className="grid">
-            {cat.id === 'piezas'
+            {cat.id === 'armador'
+              ? Object.entries(MODELS).map(([id, m]) => (
+                  <a key={id} className="shape-card" href={`#/crear/muneco?modelo=${id}`}>
+                    <ShapeIcon name={m.icon} />
+                    <strong>{m.name}</strong>
+                    <span>{m.description}</span>
+                  </a>
+                ))
+              : cat.id === 'piezas'
               ? PRESETS.map((p) => (
                   <a key={p.id} className="shape-card" href={`#/crear/${p.shape}?pieza=${p.id}`}>
                     <ShapeIcon name={p.icon} />

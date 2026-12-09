@@ -57,3 +57,27 @@ describe('todas las figuras', () => {
     })
   }
 })
+
+import { MODELS } from '../assembler.js'
+
+describe('armador de amigurumi', () => {
+  for (const modelo of Object.keys(MODELS)) {
+    for (const size of [8, 15, 40]) {
+      it(`${modelo} de ${size} cm`, () => {
+        const { pattern, error } = generate('muneco', { modelo, size }, gauges[1])
+        expect(error).toBeUndefined()
+        const ids = pattern.sections.flatMap((s) => s.rows.map((r) => r.id))
+        expect(new Set(ids).size).toBe(ids.length) // ids únicos para el contador
+        for (const s of pattern.sections) {
+          for (const id of s.chart?.rowIds || []) expect(ids).toContain(id)
+        }
+        expect(pattern.assembly.length).toBeGreaterThan(2)
+      })
+    }
+  }
+  it('se pueden quitar partes opcionales', () => {
+    const { pattern } = generate('muneco', { modelo: 'oso', size: 15, con_orejas: false, con_cola: false }, gauges[1])
+    const titles = pattern.sections.map((s) => s.title).join(' ')
+    expect(titles).not.toMatch(/Orejas|Cola/)
+  })
+})

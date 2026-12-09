@@ -2,16 +2,16 @@ import { useMemo, useState } from 'react'
 import ShapeIcon from '../components/ShapeIcon.jsx'
 import GaugePicker from '../components/GaugePicker.jsx'
 import PatternView from '../components/PatternView.jsx'
-import { shapeById, presetById, defaultParams, generate } from '../engine/shapes.js'
+import { shapeById, presetById, defaultParams, generate, MODELS } from '../engine/shapes.js'
 import { createPattern, useSettings, updateSettings } from '../store.js'
 import { fmt } from '../engine/builder.js'
 
-function ParamField({ def, value, onChange }) {
+function ParamField({ def, value, onChange, params }) {
   if (def.type === 'check') {
     return (
       <label className="switch">
         <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
-        <span>{def.label}</span>
+        <span>{def.labelFor ? def.labelFor(params) : def.label}</span>
       </label>
     )
   }
@@ -43,16 +43,21 @@ export default function Generator({ shapeId, query }) {
   const shape = shapeById(shapeId)
   const preset = presetById(query.get('pieza'))
   const settings = useSettings()
-  const [params, setParams] = useState(() => ({ ...defaultParams(shape || { params: [] }), ...(preset?.params || {}) }))
+  const [params, setParams] = useState(() => ({
+    ...defaultParams(shape || { params: [] }),
+    ...(preset?.params || {}),
+    ...(MODELS[query.get('modelo')] ? { modelo: query.get('modelo') } : {}),
+  }))
   const [gauge, setGauge] = useState(settings.gauge)
   const result = useMemo(() => (shape ? generate(shape.id, params, gauge) : { error: 'Figura desconocida' }), [shape, params, gauge])
 
   if (!shape) return <div className="page"><p>No encontré esa figura. <a href="#/crear">Volver</a></p></div>
 
-  const title = preset?.name || shape.name
+  const model = shape.id === 'muneco' ? MODELS[params.modelo] : null
+  const title = model?.name || preset?.name || shape.name
   const save = () => {
     const sizeBits = shape.params.filter((p) => p.type === 'number').map((p) => `${fmt(Number(result.params[p.id]))}`).join('×')
-    const rec = createPattern({ name: `${title} ${sizeBits} cm`, shapeId: shape.id, params: result.params, gauge })
+    const rec = createPattern({ name: model ? result.pattern.title : `${title} ${sizeBits} cm`, shapeId: shape.id, params: result.params, gauge })
     location.hash = `#/patron/${rec.id}`
   }
   const changeGauge = (g) => {
@@ -64,10 +69,10 @@ export default function Generator({ shapeId, query }) {
     <div className="page generator">
       <a className="back" href="#/crear">← Todas las figuras</a>
       <header className="gen-head">
-        <ShapeIcon name={preset?.icon || shape.icon} size={64} />
+        <ShapeIcon name={model?.icon || preset?.icon || shape.icon} size={64} />
         <div>
           <h1>{title}</h1>
-          <p>{preset?.description || shape.description}</p>
+          <p>{model?.description || preset?.description || shape.description}</p>
         </div>
       </header>
 
@@ -75,8 +80,8 @@ export default function Generator({ shapeId, query }) {
         <form className="panel" onSubmit={(e) => e.preventDefault()}>
           <fieldset className="field-group">
             <legend>Medidas</legend>
-            {shape.params.map((def) => (
-              <ParamField key={def.id} def={def} value={params[def.id]} onChange={(v) => setParams((p) => ({ ...p, [def.id]: v }))} />
+            {shape.params.filter((def) => !def.when || def.when(params)).map((def) => (
+              <ParamField key={def.id} def={def} params={params} value={params[def.id]} onChange={(v) => setParams((p) => ({ ...p, [def.id]: v }))} />
             ))}
           </fieldset>
           <GaugePicker gauge={gauge} onChange={changeGauge} />

@@ -217,8 +217,86 @@ export function triangle({ base, height, gauge }) {
   )
 }
 
-/** Estrella plana: centro en vueltas y cada punta en filas. */
-export function star({ points, diameter, gauge }) {
+/**
+ * Fila de ida y vuelta que pasa de `prev` a `target` puntos cambiando los bordes:
+ * aumentos o disminuciones al principio (y al final si hacen falta 2).
+ * Como cada fila va en sentido contrario, los cambios se reparten entre los dos bordes.
+ */
+export function edgeRow(prev, target) {
+  const d = target - prev
+  if (d >= 2) return prev === 1 ? [tok('sc3')] : [tok('inc'), ...repeat('sc', prev - 2), tok('inc')]
+  if (d === 1) return [tok('inc'), ...repeat('sc', prev - 1)]
+  if (d <= -2 && prev >= 4) return [tok('dec'), ...repeat('sc', prev - 4), tok('dec')]
+  if (d <= -1 && prev >= 2) return [tok('dec'), ...repeat('sc', prev - 2)]
+  return repeat('sc', prev)
+}
+
+/** Filas a partir de los anchos deseados (el primero lo da `first`). */
+function rowsFromWidths(widths, first, prefix = 'f') {
+  const rows = [makeRow({ id: `${prefix}1`, label: 'F1', ...first })]
+  let prev = first.count
+  for (let i = 1; i < widths.length; i++) {
+    const tokens = edgeRow(prev, widths[i])
+    const count = sumProduced(tokens)
+    const plain = tokens.every((t) => t.k === 'sc')
+    rows.push(makeRow({
+      id: `${prefix}${i + 1}`,
+      label: `F${i + 1}`,
+      tokens,
+      count,
+      text: `1 cad, gira. ${plain ? `1 pb en cada punto (${count})` : `${plainShort(tokens)} (${count})`}`,
+      long: `Haz 1 cadeneta y da la vuelta al tejido. ${plain ? 'Haz 1 punto bajo en cada punto.' : `Haz ${plainLong(tokens)}.`} Tendrás ${count} puntos.`,
+    }))
+    prev = count
+  }
+  return rows
+}
+
+const tipStart = () => ({
+  count: 2,
+  tokens: repeat('sc', 2),
+  text: 'Cad 3. Empezando en la 2ª cad desde la aguja: 2 pb (2)',
+  long: 'Teje 3 cadenetas. Empieza en la segunda cadeneta contando desde la aguja y haz 1 punto bajo en cada una. Tendrás 2 puntos.',
+})
+
+/** Hoja o pétalo plano, tejido en filas desde la base hasta la punta. */
+export function leaf({ length, width, gauge, kind = 'hoja' }) {
+  const { st, row } = perCm(gauge)
+  const n = Math.max(4, Math.round(length * row))
+  const W = Math.max(3, width * st)
+  const widths = []
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n
+    let f
+    if (kind === 'petalo') f = t < 0.6 ? Math.pow(Math.sin((Math.PI / 2) * (t / 0.6)), 0.7) : Math.sqrt(Math.max(0, 1 - ((t - 0.6) / 0.42) ** 2))
+    else f = Math.pow(Math.sin(Math.PI * t), 0.85)
+    widths.push(Math.max(1, Math.round(W * f)))
+  }
+  const rows = rowsFromWidths(widths, tipStart())
+  const max = Math.max(...rows.map((r) => r.count))
+  const isPetal = kind === 'petalo'
+  return done(
+    isPetal ? 'Pétalo' : 'Hoja',
+    [{
+      id: 's1',
+      title: 'Instrucciones',
+      intro: isPetal
+        ? 'Se empieza por la base del pétalo, se ensancha y termina redondeado.'
+        : 'Se empieza por una punta, se ensancha en el medio y se cierra en la otra punta.',
+      rows,
+      outro: isPetal
+        ? 'Final: corta la hebra dejando unos 20 cm para coser el pétalo a la flor.'
+        : 'Final: si quieres un tallo, haz 6 cad, vuelve con 5 pd por las cadenetas y une a la hoja. Corta la hebra y escóndela.',
+    }],
+    rowsChart(rows, 0),
+    `Medida aproximada: ${fmt(max / st)} cm de ancho × ${fmt(n / row)} cm de largo.`,
+    total(rows),
+    gauge,
+  )
+}
+
+/** Estrella plana (o flor): centro en vueltas y cada punta o pétalo en filas. */
+export function star({ points, diameter, gauge, tip = 'punta' }) {
   const { row } = perCm(gauge)
   const R = diameter / 2
   const centerRounds = Math.max(2, Math.round(R * 0.45 * row))
@@ -233,45 +311,39 @@ export function star({ points, diameter, gauge }) {
   center[0].long = `Haz un anillo mágico y teje dentro ${points} puntos bajos. Tira de la hebra para cerrarlo.`
   const w = counts[counts.length - 1] / points
   const pointRows = Math.max(2, Math.round((R - centerRounds / row) * row))
-  const rows = []
-  let prev = w
+  const flower = tip === 'petalo'
+  const widths = []
   for (let i = 1; i <= pointRows; i++) {
-    let tokens = repeat('sc', prev)
-    if (i > 1) {
-      const target = Math.max(1, Math.round(w - ((w - 1) * (i - 1)) / Math.max(1, pointRows - 1)))
-      const diff = prev - target
-      if (diff >= 2 && prev >= 4) tokens = [tok('dec'), ...repeat('sc', prev - 4), tok('dec')]
-      else if (diff >= 1 && prev >= 2) tokens = [tok('dec'), ...repeat('sc', prev - 2)]
+    const t = (i - 1) / Math.max(1, pointRows - 1)
+    if (flower) {
+      const f = (1 + 0.45 * Math.sin(Math.PI * Math.min(1, t * 1.3))) * Math.sqrt(Math.max(0, 1 - t ** 3))
+      widths.push(Math.max(1, Math.round(w * f)))
+    } else {
+      widths.push(Math.max(1, Math.round(w - (w - 1) * t)))
     }
-    const count = sumProduced(tokens)
-    rows.push(makeRow({
-      id: `p${i}`,
-      label: `F${i}`,
-      tokens,
-      count,
-      text: i === 1 ? `1 pb en cada uno de los siguientes ${prev} puntos (${count})` : `1 cad, gira. ${plainShort(tokens)} (${count})`,
-      long: i === 1
-        ? `Haz 1 punto bajo en cada uno de los siguientes ${prev} puntos del centro. Tendrás ${count} puntos.`
-        : `Haz 1 cadeneta y da la vuelta al tejido. Haz ${plainLong(tokens)}. Tendrás ${count} puntos.`,
-    }))
-    prev = count
   }
+  const rows = rowsFromWidths(widths, {
+    count: w,
+    tokens: repeat('sc', w),
+    text: `1 pb en cada uno de los siguientes ${w} puntos (${w})`,
+    long: `Haz 1 punto bajo en cada uno de los siguientes ${w} puntos del centro. Tendrás ${w} puntos.`,
+  }, 'p')
   const all = [...center, ...rows]
   return done(
-    `Estrella de ${points} puntas`,
+    flower ? `Flor de ${points} pétalos` : `Estrella de ${points} puntas`,
     [
-      { id: 's1', title: 'Centro', intro: closeRound, rows: center, outro: 'No cortes la hebra: sigue con la primera punta.' },
+      { id: 's1', title: 'Centro', intro: closeRound, rows: center, outro: `No cortes la hebra: sigue con ${flower ? 'el primer pétalo' : 'la primera punta'}.` },
       {
         id: 's2',
-        title: `Puntas (repite ${points} veces)`,
+        title: flower ? `Pétalos (repite ${points} veces)` : `Puntas (repite ${points} veces)`,
         repeat: points,
-        intro: `Cada punta se teje en filas sobre ${w} puntos del centro.`,
+        intro: `Cada ${flower ? 'pétalo' : 'punta'} se teje en filas sobre ${w} puntos del centro.${flower ? ' El centro queda más bonito en otro color.' : ''}`,
         rows,
-        outro: `Corta la hebra y escóndela. Para la siguiente punta, une el hilo en el siguiente punto libre del centro y repite estas filas. Haz ${points} puntas en total.`,
+        outro: `Corta la hebra y escóndela. Para ${flower ? 'el siguiente pétalo' : 'la siguiente punta'}, une el hilo en el siguiente punto libre del centro y repite estas filas. Haz ${points} en total.`,
       },
     ],
     { type: 'star', points, rowIds: all.map((r) => r.id), center: center.map((r) => r.tokens), pointRows: rows.map((r) => r.tokens), centerIds: center.map((r) => r.id), pointIds: rows.map((r) => r.id) },
-    `Medida aproximada: ${fmt((2 * centerRounds + 2 * pointRows) / row)} cm de punta a punta.`,
+    `Medida aproximada: ${fmt((2 * centerRounds + 2 * pointRows) / row)} cm de ${flower ? 'diámetro' : 'punta a punta'}.`,
     total(center) + total(rows) * points,
     gauge,
   )

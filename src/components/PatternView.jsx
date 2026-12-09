@@ -11,7 +11,7 @@ export function Materials({ pattern, params }) {
     'Marcador de puntos',
   ]
   if (pattern.stuffing) items.push('Relleno (fibra siliconada)')
-  if (params?.head) items.push('Ojos de seguridad (o hilo negro para bordarlos)')
+  if (params?.head || pattern.eyes) items.push('Ojos de seguridad (o hilo negro para bordarlos)')
   return (
     <ul className="materials">
       {items.map((t) => <li key={t}>{t}</li>)}
@@ -49,6 +49,35 @@ export function ExplainToggle() {
   )
 }
 
+function ChartBlock({ chart, active, onSelect }) {
+  return (
+    <>
+      <div className="chart-box">
+        <Chart chart={chart} active={active} onSelect={onSelect} />
+      </div>
+      {chart.type === 'profile' ? (
+        <p className="hint">Cada franja es una vuelta vista de lado: cuanto más ancha, más puntos tiene. La línea punteada es una vuelta por la hebra de atrás.</p>
+      ) : (
+        <Legend />
+      )}
+    </>
+  )
+}
+
+/** Pasos de armado (texto o lista). */
+export function Assembly({ steps }) {
+  if (!steps) return null
+  const list = Array.isArray(steps) ? steps : [steps]
+  return (
+    <section className="section">
+      <h3>Armado</h3>
+      <ol className="steps assembly">
+        {list.map((t) => <li key={t}>{t}</li>)}
+      </ol>
+    </section>
+  )
+}
+
 /** Patrón completo: medidas, materiales, diagrama e instrucciones. */
 export default function PatternView({ pattern, params, active: activeProp, onSelect: onSelectProp, doneIds }) {
   const [localActive, setLocalActive] = useState(null)
@@ -62,15 +91,12 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
       <h3>Materiales</h3>
       <Materials pattern={pattern} params={params} />
 
-      <h3>Diagrama</h3>
-      <p className="hint">Toca una vuelta en el diagrama o en las instrucciones para resaltarla.</p>
-      <div className="chart-box">
-        <Chart chart={pattern.chart} active={active} onSelect={onSelect} />
-      </div>
-      {pattern.chart.type === 'profile' ? (
-        <p className="hint">Cada franja es una vuelta vista de lado: cuanto más ancha, más puntos tiene. La línea punteada es una vuelta por la hebra de atrás.</p>
-      ) : (
-        <Legend />
+      {pattern.chart && (
+        <>
+          <h3>Diagrama</h3>
+          <p className="hint">Toca una vuelta en el diagrama o en las instrucciones para resaltarla.</p>
+          <ChartBlock chart={pattern.chart} active={active} onSelect={onSelect} />
+        </>
       )}
 
       <div className="row-between">
@@ -80,7 +106,14 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
       {pattern.sections.map((sec) => (
         <section key={sec.id} className="section">
           {pattern.sections.length > 1 || sec.repeat ? <h4>{sec.title}</h4> : null}
+          {sec.size && <p className="hint">Mide aproximadamente {sec.size}</p>}
           {sec.intro && <p className="intro">{sec.intro}</p>}
+          {sec.chart && (
+            <details className="sec-chart" open={sec.rows.some((r) => r.id === active)}>
+              <summary>Ver diagrama</summary>
+              <ChartBlock chart={sec.chart} active={active} onSelect={onSelect} />
+            </details>
+          )}
           <ol className="rows">
             {groupRows(sec.rows).map((g) => {
               const on = g.rows.some((r) => r.id === active)
@@ -100,7 +133,7 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
           {sec.outro && <p className="intro">{sec.outro}</p>}
         </section>
       ))}
-      {pattern.assembly && <p className="note">{pattern.assembly}</p>}
+      <Assembly steps={pattern.assembly} />
     </div>
   )
 }

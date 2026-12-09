@@ -4,8 +4,9 @@ Página para generar patrones de crochet a la medida: eliges una figura, pones e
 
 ## Qué hace
 
-- **Figuras planas:** círculo, hexágono, óvalo, cuadrado en vueltas, rectángulo en filas, triángulo y estrella.
-- **Figuras 3D:** esfera, óvalo 3D/huevo, tubo, cápsula, cono, cúpula, gota, cuerpo con base plana y cubo.
+- **Armador de amigurumi:** osito, gatito, conejito, pollito y muñequito. Eliges el tamaño y te da todas las piezas, con su diagrama, y los pasos para armarlo.
+- **Figuras planas:** círculo, hexágono, óvalo, cuadrado en vueltas, rectángulo en filas, triángulo, estrella, flor, hoja y pétalo.
+- **Figuras 3D:** esfera, óvalo 3D/huevo, tubo, cápsula, cono, cúpula, gota, cuerpo con base plana, cubo, corazón y rosca (dona).
 - **Partes de amigurumi:** cabeza (con posición de los ojos), cuerpo, brazos, piernas, orejas, hocico, cola, cuerno, nariz y mejillas.
 - **Patrón en texto y en diagrama** de símbolos, con la opción "Explicar cada paso" para principiantes.
 - **Mis patrones:** se guardan con contador de vueltas, contador de puntos, notas y avance.
@@ -14,8 +15,7 @@ Página para generar patrones de crochet a la medida: eliges una figura, pones e
 
 ## Próximas etapas
 
-1. Armador de amigurumi (juntar piezas en un solo patrón) y más figuras (corazón, hoja, flor…).
-2. Gráficos (pixel crochet): dibujar en cuadrícula o convertir una imagen.
+1. Gráficos (pixel crochet): dibujar en cuadrícula o convertir una imagen.
 
 ## Tecnologías
 

@@ -42,6 +42,71 @@ const ICONS = {
       <path d="M10 19l22 11 22-11M32 30v26" fill="none" stroke="currentColor" strokeWidth="2" />
     </g>
   ),
+  heart: <path d="M32 54C14 42 8 32 8 23a12 12 0 0 1 24-4 12 12 0 0 1 24 4c0 9-6 19-24 31z" {...P} />,
+  leaf: (
+    <g>
+      <path d="M32 6C46 18 50 38 32 58 14 38 18 18 32 6z" {...P} />
+      <path d="M32 12v44" stroke="currentColor" strokeWidth="1.5" opacity=".6" />
+    </g>
+  ),
+  petal: <path d="M32 58C22 48 14 34 16 22a16 16 0 0 1 32 0c2 12-6 26-16 36z" {...P} />,
+  flower: (
+    <g>
+      {[0, 72, 144, 216, 288].map((a) => (
+        <ellipse key={a} cx="32" cy="17" rx="9" ry="12" transform={`rotate(${a} 32 32)`} {...P} />
+      ))}
+      <circle cx="32" cy="32" r="8" fill="var(--vino)" stroke="currentColor" strokeWidth="2" />
+    </g>
+  ),
+  donut: (
+    <g>
+      <circle cx="32" cy="32" r="23" {...P} />
+      <circle cx="32" cy="32" r="8" fill="#fff" stroke="currentColor" strokeWidth="2.5" />
+    </g>
+  ),
+  bear: (
+    <g>
+      <circle cx="16" cy="16" r="8" {...P} />
+      <circle cx="48" cy="16" r="8" {...P} />
+      <circle cx="32" cy="34" r="22" {...P} />
+      <ellipse cx="32" cy="42" rx="9" ry="7" fill="#fff" stroke="currentColor" strokeWidth="2" />
+      <circle cx="24" cy="30" r="2.5" fill="currentColor" /><circle cx="40" cy="30" r="2.5" fill="currentColor" />
+      <circle cx="32" cy="40" r="2.5" fill="currentColor" />
+    </g>
+  ),
+  cat: (
+    <g>
+      <path d="M12 26L14 6l14 12M52 26L50 6 36 18" {...P} />
+      <circle cx="32" cy="36" r="22" {...P} />
+      <circle cx="24" cy="34" r="2.5" fill="currentColor" /><circle cx="40" cy="34" r="2.5" fill="currentColor" />
+      <path d="M29 42l3 2 3-2" fill="none" stroke="currentColor" strokeWidth="2" />
+    </g>
+  ),
+  bunny: (
+    <g>
+      <rect x="17" y="2" width="10" height="28" rx="5" {...P} />
+      <rect x="37" y="2" width="10" height="28" rx="5" {...P} />
+      <circle cx="32" cy="40" r="20" {...P} />
+      <circle cx="25" cy="38" r="2.5" fill="currentColor" /><circle cx="39" cy="38" r="2.5" fill="currentColor" />
+      <circle cx="32" cy="45" r="2" fill="var(--vino)" />
+    </g>
+  ),
+  chick: (
+    <g>
+      <path d="M32 6c14 0 22 16 22 30a22 22 0 0 1-44 0C10 22 18 6 32 6z" {...P} />
+      <path d="M28 30l4 5 4-5z" fill="var(--vino)" />
+      <circle cx="25" cy="24" r="2.5" fill="currentColor" /><circle cx="39" cy="24" r="2.5" fill="currentColor" />
+      <path d="M10 40c-4 0-6-4-4-8M54 40c4 0 6-4 4-8" fill="none" stroke="currentColor" strokeWidth="2.5" />
+    </g>
+  ),
+  doll: (
+    <g>
+      <circle cx="32" cy="18" r="13" {...P} />
+      <path d="M22 32h20l4 24H18z" {...P} />
+      <circle cx="27" cy="18" r="2" fill="currentColor" /><circle cx="37" cy="18" r="2" fill="currentColor" />
+      <path d="M19 14c4-10 22-10 26 0" fill="none" stroke="var(--vino)" strokeWidth="4" />
+    </g>
+  ),
   grid: (
     <g>
       <rect x="10" y="10" width="44" height="44" rx="3" {...P} />

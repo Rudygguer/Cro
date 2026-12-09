@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import PatternView, { ExplainToggle } from '../components/PatternView.jsx'
+import PatternView, { ExplainToggle, Assembly } from '../components/PatternView.jsx'
 import { generate, shapeById } from '../engine/shapes.js'
 import { usePattern, updatePattern, deletePattern, useSettings } from '../store.js'
 import { describeGauge } from '../engine/gauge.js'
@@ -75,7 +75,7 @@ export default function PatternDetail({ id }) {
         {finished ? (
           <div className="finished">
             <strong>¡Terminaste esta pieza! 🎉</strong>
-            {pattern.assembly && <p>{pattern.assembly}</p>}
+            <Assembly steps={pattern.assembly} />
             <div className="counter-actions">
               <button className="btn ghost" onClick={back}>Volver al último paso</button>
               <button className="btn" onClick={restart}>Tejer otra igual</button>

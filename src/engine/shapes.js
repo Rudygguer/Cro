@@ -1,6 +1,8 @@
 // Catálogo de figuras que la página sabe generar.
 import * as flat from './flat.js'
 import { solidPattern, profiles } from './solids.js'
+import * as extra from './extra.js'
+import { MODELS, assemble, optionalParts } from './assembler.js'
 import { describeGauge, yarnMeters, perCm } from './gauge.js'
 
 /** Ajusta un diámetro para que su vuelta tenga un múltiplo de 6 puntos. */
@@ -20,6 +22,7 @@ const ENDS = [
 ]
 
 export const CATEGORIES = [
+  { id: 'armador', name: 'Armador de amigurumi', description: 'Elige un muñeco y su tamaño: te damos todas las piezas y cómo armarlo.' },
   { id: 'piezas', name: 'Partes de amigurumi', description: 'Piezas listas para armar tu muñeco.' },
   { id: '3d', name: 'Figuras 3D', description: 'Volúmenes que se rellenan.' },
   { id: 'planas', name: 'Figuras planas', description: 'Piezas planas para apliques, bases y detalles.' },
@@ -72,6 +75,28 @@ export const SHAPES = [
       num('diameter', 'Tamaño (de punta a punta)', 10),
     ],
     build: (p, g) => flat.star({ points: Number(p.points), diameter: p.diameter, gauge: g }),
+  },
+
+  {
+    id: 'hoja', category: 'planas', name: 'Hoja', icon: 'leaf',
+    description: 'Hojas para flores, frutas, coronas y plantitas.',
+    params: [num('length', 'Largo', 6), num('width', 'Ancho', 3)],
+    build: (p, g) => flat.leaf({ length: p.length, width: p.width, gauge: g }),
+  },
+  {
+    id: 'petalo', category: 'planas', name: 'Pétalo', icon: 'petal',
+    description: 'Pétalos sueltos para coser y armar flores grandes.',
+    params: [num('length', 'Largo', 4), num('width', 'Ancho', 3)],
+    build: (p, g) => flat.leaf({ length: p.length, width: p.width, gauge: g, kind: 'petalo' }),
+  },
+  {
+    id: 'flor', category: 'planas', name: 'Flor', icon: 'flower',
+    description: 'Flor plana de una pieza: centro y pétalos redondeados.',
+    params: [
+      select('points', 'Pétalos', 5, [5, 6, 7, 8].map((n) => ({ value: n, label: `${n} pétalos` }))),
+      num('diameter', 'Tamaño', 8),
+    ],
+    build: (p, g) => flat.star({ points: Number(p.points), diameter: p.diameter, gauge: g, tip: 'petalo' }),
   },
 
   // ---------- 3D ----------
@@ -143,6 +168,19 @@ export const SHAPES = [
     build: (p, g) => solidPattern({ title: 'Cuerpo', profile: profiles.body(snap(p.bottom, g), snap(p.top, g), p.height, p.end), gauge: g, closedEnd: p.end !== 'abierto' }),
   },
   {
+    id: 'corazon', category: '3d', name: 'Corazón', icon: 'heart',
+    description: 'Corazón relleno: dos lóbulos que se unen y bajan hasta la punta.',
+    params: [num('width', 'Ancho', 7, { min: 3 })],
+    build: (p, g) => extra.heart({ width: p.width, gauge: g }),
+  },
+  {
+    id: 'rosca', category: '3d', name: 'Rosca (donut)', icon: 'donut',
+    description: 'Donas, flotadores, coronas, salvavidas.',
+    params: [num('diameter', 'Diámetro total', 8, { min: 3 }), num('thickness', 'Grosor', 2.5)],
+    validate: (p) => (p.thickness * 2 > p.diameter ? 'El grosor tiene que ser menos de la mitad del diámetro.' : null),
+    build: (p, g) => extra.donut({ diameter: p.diameter, thickness: p.thickness, gauge: g }),
+  },
+  {
     id: 'cubo', category: '3d', name: 'Cubo', icon: 'cube',
     description: 'Dados, bloques, casitas. Se arma con 6 cuadrados.',
     params: [num('size', 'Lado', 5)],
@@ -153,7 +191,7 @@ export const SHAPES = [
         ...sq,
         title: 'Cubo',
         sections: [{ ...sq.sections[0], title: 'Cuadrado (haz 6 iguales)', repeat: 6, outro: 'Corta la hebra dejando unos 30 cm en cada cuadrado para coserlos.' }],
-        assembly: 'Armado: cose 4 cuadrados en fila formando un anillo. Cose el quinto como tapa de abajo. Rellena y cose el sexto como tapa de arriba.',
+        assembly: ['Cose 4 cuadrados en fila y une el último con el primero, formando un anillo.', 'Cose el quinto cuadrado como tapa de abajo.', 'Rellena y cose el sexto como tapa de arriba.'],
         size: sq.size.replace(/×.*/, '') + 'por cada lado.',
         meters: yarnMeters(total, g),
         stuffing: true,
@@ -161,6 +199,24 @@ export const SHAPES = [
     },
   },
 ]
+
+// El armador es una "figura" más: junta varias piezas en un solo patrón.
+SHAPES.push({
+  id: 'muneco', category: 'armador', name: 'Armador de amigurumi', icon: 'bear',
+  description: 'Todas las piezas de un muñeco y cómo armarlo.',
+  params: [
+    select('modelo', 'Modelo', 'oso', Object.entries(MODELS).map(([value, m]) => ({ value, label: m.name }))),
+    num('size', 'Alto total', 15, { min: 8, max: 40, help: 'Alto del muñeco sentado, de la cabeza a la base.' }),
+    ...['orejas', 'hocico', 'cola', 'piernas'].map((id) => ({
+      ...check(`con_${id}`, '', true),
+      when: (p) => optionalParts(p.modelo).some((o) => o.id === id),
+      labelFor: (p) => `Con ${optionalParts(p.modelo).find((o) => o.id === id)?.label.toLowerCase()}`,
+    })),
+  ],
+  build: (p, g) => assemble(p, g, { lookup: shapeById, build: generate }),
+})
+
+export { MODELS }
 
 // Partes de amigurumi: atajos con medidas ya pensadas.
 export const PRESETS = [
