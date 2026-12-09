@@ -2,11 +2,14 @@ import { useRef, useState } from 'react'
 import ShapeIcon from '../components/ShapeIcon.jsx'
 import { usePatterns, exportJson, importJson } from '../store.js'
 import { shapeById } from '../engine/shapes.js'
+import { useCloud } from '../cloud.js'
+import { CloudStatus } from './Account.jsx'
 
 export default function MyPatterns() {
   const patterns = usePatterns()
   const fileRef = useRef(null)
   const [msg, setMsg] = useState('')
+  const cloud = useCloud()
 
   const download = () => {
     const blob = new Blob([exportJson()], { type: 'application/json' })
@@ -31,6 +34,11 @@ export default function MyPatterns() {
   return (
     <div className="page">
       <h1>Mis patrones</h1>
+      {cloud.ready && (cloud.user ? (
+        <p className="hint">☁ Guardados en la nube · <CloudStatus cloud={cloud} /></p>
+      ) : (
+        <p className="panel">Tus patrones están solo en este aparato. <a href="#/cuenta">Entra con tu correo</a> para verlos también en tus otros aparatos.</p>
+      ))}
       {patterns.length === 0 ? (
         <div className="empty">
           <p>Todavía no tienes patrones guardados.</p>
@@ -58,7 +66,7 @@ export default function MyPatterns() {
       <section className="panel backup">
         <h2>Copia de seguridad</h2>
         <p className="hint">
-          Por ahora tus patrones se guardan en este navegador. Para pasarlos a otro aparato, descarga la copia aquí y cárgala allá.
+          Descarga un archivo con todos tus patrones para guardarlo por si acaso, o cárgalo para recuperarlos.
         </p>
         <div className="counter-actions">
           <button className="btn ghost" onClick={download} disabled={!patterns.length}>Descargar copia</button>

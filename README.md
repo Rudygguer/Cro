@@ -9,17 +9,17 @@ Página para generar patrones de crochet a la medida: eliges una figura, pones e
 - **Partes de amigurumi:** cabeza (con posición de los ojos), cuerpo, brazos, piernas, orejas, hocico, cola, cuerno, nariz y mejillas.
 - **Patrón en texto y en diagrama** de símbolos, con la opción "Explicar cada paso" para principiantes.
 - **Mis patrones:** se guardan con contador de vueltas, contador de puntos, notas y avance.
+- **Cuenta en la nube:** entras con tu correo (enlace sin contraseña) y tus patrones se sincronizan entre todos tus aparatos. Sin cuenta, todo funciona igual guardado en el navegador.
 - **Glosario** de puntos y guía para hacer una **muestra de tensión**.
 
 ## Próximas etapas
 
-1. Guardar en la nube para ver los patrones en varios aparatos.
-2. Armador de amigurumi (juntar piezas en un solo patrón) y más figuras (corazón, hoja, flor…).
-3. Gráficos (pixel crochet): dibujar en cuadrícula o convertir una imagen.
+1. Armador de amigurumi (juntar piezas en un solo patrón) y más figuras (corazón, hoja, flor…).
+2. Gráficos (pixel crochet): dibujar en cuadrícula o convertir una imagen.
 
 ## Tecnologías
 
-React 19 + Vite. Sin servidor: todo se calcula en el navegador.
+React 19 + Vite. Todo se calcula en el navegador; la cuenta y la sincronización usan Supabase (inicio de sesión por correo y una tabla `patterns` protegida para que cada persona solo vea lo suyo). La página se publica en GitHub Pages.
 
 ## Comandos
 
@@ -35,4 +35,5 @@ npm run build    # versión para publicar (carpeta dist/)
 - `src/engine/`: motor que calcula los patrones (figuras planas, figuras 3D, texto, grosores de hilo).
 - `src/components/`: diagramas, formulario de hilo, vista del patrón.
 - `src/pages/`: pantallas de la página.
-- `src/store.js`: guardado de patrones.
+- `src/store.js`: guardado de patrones en el navegador.
+- `src/cloud.js` y `src/syncPlan.js`: cuenta y sincronización con Supabase.
