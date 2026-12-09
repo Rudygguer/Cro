@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import Home from './pages/Home.jsx'
 import Catalog from './pages/Catalog.jsx'
 import Generator from './pages/Generator.jsx'
@@ -51,9 +51,18 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [hash])
+  // Alto de la barra de arriba, para que el diagrama fijo quede justo debajo.
+  const bar = useRef(null)
+  useEffect(() => {
+    const set = () => document.documentElement.style.setProperty('--top-h', `${bar.current.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(bar.current)
+    return () => ro.disconnect()
+  }, [])
   return (
     <>
-      <header className="topbar">
+      <header className="topbar" ref={bar}>
         <a href="#/" className="brand">
           <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="24" fill="var(--vino)" />

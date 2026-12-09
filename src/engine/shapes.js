@@ -4,6 +4,7 @@ import { solidPattern, profiles } from './solids.js'
 import * as extra from './extra.js'
 import { MODELS, assemble, combine, optionalParts } from './assembler.js'
 import { pixelPattern, PIXEL_DEFAULT } from './pixel.js'
+import { compositeFigure } from './figure.js'
 import { describeGauge, yarnMeters, perCm } from './gauge.js'
 
 /** Ajusta un diámetro para que su vuelta tenga un múltiplo de 6 puntos. */
@@ -221,7 +222,7 @@ export const SHAPES = [
     description: 'Seta de tres piezas: sombrero, tapa de abajo y tallo.',
     params: [num('diameter', 'Ancho del sombrero', 7, { min: 3 })],
     build: (p, g) => composite(g, {
-      title: 'Hongo',
+      title: 'Hongo', figure: 'hongo',
       size: `Medida aproximada: ${p.diameter} cm de ancho × ${Math.round(p.diameter * 9.5) / 10} cm de alto.`,
       parts: [
         { id: 'sombrero', title: 'Sombrero', shape: 'cupula', color: 'En rojo, si quieres el clásico con puntitos blancos.', params: { diameter: p.diameter, depth: p.diameter * 0.45 } },
@@ -229,9 +230,9 @@ export const SHAPES = [
         { id: 'tallo', title: 'Tallo', shape: 'tubo', color: 'En blanco o beige.', params: { diameter: p.diameter * 0.42, length: p.diameter * 0.55, start: 'plano', end: 'abierto' } },
       ],
       assembly: [
-        'Sombrero: rellénalo y cose la tapa de abajo a su borde, punto por punto.',
-        'Tallo: rellénalo bien y cóselo en el centro de la tapa de abajo.',
-        'Si quieres, cose círculos blancos pequeños o borda puntitos sobre el sombrero.',
+        { text: 'Sombrero: rellénalo y cose la tapa de abajo a su borde, punto por punto.', parts: ['sombrero', 'tapa'] },
+        { text: 'Tallo: rellénalo bien y cóselo en el centro de la tapa de abajo.', parts: ['tallo', 'tapa'] },
+        { text: 'Si quieres, cose círculos blancos pequeños o borda puntitos sobre el sombrero.', parts: ['sombrero'] },
       ],
     }),
   },
@@ -240,16 +241,16 @@ export const SHAPES = [
     description: 'Fresa rellena con su coronita de hojas.',
     params: [num('width', 'Ancho', 5, { min: 2.5 })],
     build: (p, g) => composite(g, {
-      title: 'Fresa',
+      title: 'Fresa', figure: 'fresa',
       size: `Medida aproximada: ${p.width} cm de ancho × ${Math.round(p.width * 12) / 10} cm de alto.`,
       parts: [
         { id: 'fruta', title: 'Fruta', shape: 'gota', color: 'En rojo.', params: { width: p.width, height: p.width * 1.2 } },
         { id: 'hojas', title: 'Hojas', shape: 'estrella', color: 'En verde.', params: { points: 5, diameter: p.width * 0.85 } },
       ],
       assembly: [
-        'Fruta: antes de cerrarla, borda puntitos amarillos o blancos repartidos (las semillas). Rellénala y ciérrala.',
-        'Hojas: cose la estrella verde centrada sobre la parte ancha de la fruta, dejando las puntas sueltas.',
-        'Si quieres un tallito, haz 5 cad, vuelve con 4 pd y cóselo en el centro de las hojas.',
+        { text: 'Fruta: antes de cerrarla, borda puntitos amarillos o blancos repartidos (las semillas). Rellénala y ciérrala.', parts: ['fruta'] },
+        { text: 'Hojas: cose la estrella verde centrada sobre la parte ancha de la fruta, dejando las puntas sueltas.', parts: ['hojas', 'fruta'] },
+        { text: 'Si quieres un tallito, haz 5 cad, vuelve con 4 pd y cóselo en el centro de las hojas.', parts: ['hojas'] },
       ],
     }),
   },
@@ -258,16 +259,16 @@ export const SHAPES = [
     description: 'Cono naranja con hojas verdes. Para conejos o comidita de juguete.',
     params: [num('diameter', 'Ancho arriba', 3, { min: 1.5 }), num('height', 'Largo', 8)],
     build: (p, g) => composite(g, {
-      title: 'Zanahoria',
+      title: 'Zanahoria', figure: 'zanahoria',
       size: `Medida aproximada: ${p.diameter} cm de ancho × ${p.height} cm de largo.`,
       parts: [
         { id: 'raiz', title: 'Zanahoria', shape: 'cono', color: 'En naranja.', params: { diameter: p.diameter, height: p.height, tip: 'aguda', end: 'plano' } },
         { id: 'hojas', title: 'Hojas', shape: 'hoja', count: 3, color: 'En verde.', params: { length: Math.max(2, p.height * 0.4), width: Math.max(1, p.diameter * 0.45) } },
       ],
       assembly: [
-        'Zanahoria: rellénala mientras tejes, antes de cerrar la base.',
-        'Si quieres, borda unas rayitas cortas cruzadas en el mismo naranja o en café.',
-        'Hojas: cose las 3 juntas, paradas, en el centro de la base plana.',
+        { text: 'Zanahoria: rellénala mientras tejes, antes de cerrar la base.', parts: ['raiz'] },
+        { text: 'Si quieres, borda unas rayitas cortas cruzadas en el mismo naranja o en café.', parts: ['raiz'] },
+        { text: 'Hojas: cose las 3 juntas, paradas, en el centro de la base plana.', parts: ['hojas', 'raiz'] },
       ],
     }),
   },
@@ -279,11 +280,11 @@ export const SHAPES = [
       num('diameter', 'Tamaño (de punta a punta)', 10),
     ],
     build: (p, g) => composite(g, {
-      title: 'Estrella rellena',
+      title: 'Estrella rellena', figure: 'estrella',
       parts: [{ id: 'estrella', title: 'Estrella', shape: 'estrella', count: 2, params: { points: Number(p.points), diameter: p.diameter } }],
       assembly: [
-        'Pon las dos estrellas una sobre otra, con el lado bonito hacia afuera.',
-        'Cóselas por el borde (o une con una vuelta de pb tomando las dos capas). Antes de cerrar la última punta, rellena todas las puntas y el centro.',
+        { text: 'Pon las dos estrellas una sobre otra, con el lado bonito hacia afuera.', parts: ['estrella'] },
+        { parts: ['estrella'], text: 'Cóselas por el borde (o une con una vuelta de pb tomando las dos capas). Antes de cerrar la última punta, rellena todas las puntas y el centro.' },
       ],
     }),
   },
@@ -292,12 +293,12 @@ export const SHAPES = [
     description: 'Dos piezas iguales cosidas y rellenas. Cojines, almohaditas y camitas.',
     params: [num('width', 'Ancho', 10), num('height', 'Alto', 10)],
     build: (p, g) => composite(g, {
-      title: 'Cojín',
+      title: 'Cojín', figure: 'cojin',
       parts: [{ id: 'cara', title: 'Cara del cojín', shape: 'rectangulo', count: 2, params: { width: p.width, height: p.height } }],
       assembly: [
-        'Pon las dos piezas una sobre otra, con el lado bonito hacia afuera.',
-        'Une 3 lados con una vuelta de pb tomando las dos capas (pon 3 pb en cada esquina).',
-        'Rellena y cierra el último lado de la misma forma.',
+        { text: 'Pon las dos piezas una sobre otra, con el lado bonito hacia afuera.', parts: ['cara'] },
+        { text: 'Une 3 lados con una vuelta de pb tomando las dos capas (pon 3 pb en cada esquina).', parts: ['cara'] },
+        { text: 'Rellena y cierra el último lado de la misma forma.', parts: ['cara'] },
       ],
     }),
   },
@@ -322,7 +323,7 @@ export const SHAPES = [
 ]
 
 /** Figura hecha con varias piezas de otras figuras. */
-function composite(g, { title, parts, assembly, size }) {
+function composite(g, { title, parts, assembly, size, figure }) {
   const { sections, built, meters } = combine(parts, g, { lookup: shapeById, build: generate })
   const first = built[parts[0].id]
   return {
@@ -330,6 +331,7 @@ function composite(g, { title, parts, assembly, size }) {
     chart: null,
     sections,
     assembly,
+    figure: figure ? compositeFigure(figure, parts) : null,
     size: size || first.size,
     meters,
     stuffing: true,

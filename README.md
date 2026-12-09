@@ -8,6 +8,8 @@ Página para generar patrones de crochet a la medida: eliges una figura, pones e
 - **Figuras planas:** círculo, hexágono, óvalo, cuadrado en vueltas, rectángulo en filas, triángulo, estrella, flor, hoja, pétalo, medio círculo, aro plano, rombo, corazón plano, pentágono y octágono.
 - **Figuras 3D:** esfera, óvalo 3D/huevo, tubo, cápsula, cono, cúpula, gota, cuerpo con base plana, cubo, corazón, rosca (dona), pera, hongo, fresa, zanahoria, estrella rellena y cojín.
 - **Partes de amigurumi:** cabeza (con posición de los ojos), cuerpo, brazos, piernas, orejas, hocico, cola, cuerno, nariz y mejillas.
+- **Diagrama fijo al lado de las instrucciones** (arriba en el celular), con zoom, que se mueve solo hasta la vuelta que estás tejiendo. Los dibujos grandes se dividen en cuadros como un tablero (A1, B2…).
+- **Dibujo del armado:** tocas una pieza y se resaltan sus pasos e instrucciones, y al revés.
 - **Patrón en texto y en diagrama** de símbolos, con la opción "Explicar cada paso" para principiantes.
 - **Mis patrones:** se guardan con contador de vueltas, contador de puntos, notas y avance.
 - **Sincronización en la nube:** escribes la misma clave de sincronización en cada aparato y tus patrones se comparten entre ellos. Sin clave, todo funciona igual guardado en el navegador.

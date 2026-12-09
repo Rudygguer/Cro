@@ -1,5 +1,7 @@
-import { useState } from 'react'
-import Chart, { Symbol } from './Chart.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { Symbol } from './Chart.jsx'
+import ChartViewer from './ChartViewer.jsx'
+import AssemblyFigure from './AssemblyFigure.jsx'
 import { groupRows } from '../engine/builder.js'
 import { useSettings, updateSettings } from '../store.js'
 
@@ -51,43 +53,101 @@ export function ExplainToggle() {
   )
 }
 
-function ChartBlock({ chart, active, onSelect }) {
+export function ChartHelp({ chart }) {
+  if (chart.type === 'pixel') {
+    return <p className="hint">{chart.technique === 'c2c' ? 'Cada cuadrito es un bloque. Toca un cuadrito para ver su diagonal.' : 'Cada cuadrito es un punto bajo. Los números marcan las filas y de qué lado empiezan. Toca un cuadrito para ver su fila.'}{chart.w > 30 || chart.h > 30 ? ' El dibujo está dividido en cuadros de 20 × 20, como un tablero: las letras son las columnas y los números, las filas de cuadros.' : ''}</p>
+  }
+  if (chart.type === 'profile') return <p className="hint">Cada franja es una vuelta vista de lado: cuanto más ancha, más puntos tiene. La línea punteada es una vuelta por la hebra de atrás.</p>
+  return <Legend />
+}
+
+/** Diagrama que corresponde a una sección (o el general). */
+export const chartFor = (pattern, sec) => sec?.chart || pattern.chart || null
+export const sectionOf = (pattern, rowId) => pattern.sections.find((s) => s.rows.some((r) => r.id === rowId))
+
+const stepText = (s) => (typeof s === 'string' ? s : s.text)
+const stepParts = (s) => (typeof s === 'string' ? [] : s.parts || [])
+
+function FigurePanel({ pattern, selPart, onSelectPart }) {
+  const goTo = (part) => document.getElementById(`sec-${part}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const item = selPart && pattern.figure.items.find((it) => it.part === selPart)
   return (
-    <>
-      <div className="chart-box">
-        <Chart chart={chart} active={active} onSelect={onSelect} />
-      </div>
-      {chart.type === 'pixel' ? (
-        <p className="hint">{chart.technique === 'c2c' ? 'Cada cuadrito es un bloque. Toca un cuadrito para ver su diagonal.' : 'Cada cuadrito es un punto bajo. Los números marcan las filas y de qué lado empiezan. Toca un cuadrito para ver su fila.'}</p>
-      ) : chart.type === 'profile' ? (
-        <p className="hint">Cada franja es una vuelta vista de lado: cuanto más ancha, más puntos tiene. La línea punteada es una vuelta por la hebra de atrás.</p>
-      ) : (
-        <Legend />
-      )}
-    </>
+    <div className="figure-box">
+      <AssemblyFigure figure={pattern.figure} selected={selPart} onSelect={onSelectPart} />
+      {item
+        ? <p className="hint center"><strong>{item.label}</strong>{' · '}<button type="button" className="linklike" onClick={() => goTo(selPart)}>ver sus instrucciones ↑</button></p>
+        : <p className="hint center">Toca una pieza del dibujo o un paso para resaltarlos.</p>}
+    </div>
   )
 }
 
-/** Pasos de armado (texto o lista). */
-export function Assembly({ steps }) {
+/** Armado: dibujo de la figura armada y pasos. Tocar una pieza resalta sus pasos y al revés. */
+export function Assembly({ pattern, selPart, onSelectPart, showFigure = true }) {
+  const steps = pattern.assembly
   if (!steps) return null
   const list = Array.isArray(steps) ? steps : [steps]
   return (
-    <section className="section">
+    <section className="section assembly-sec" data-sec="__armado" id="sec-__armado">
       <h3>Armado</h3>
-      <ol className="steps assembly">
-        {list.map((t) => <li key={t}>{t}</li>)}
-      </ol>
+      <div className={pattern.figure && showFigure ? 'assembly-grid' : ''}>
+        {pattern.figure && showFigure && <FigurePanel pattern={pattern} selPart={selPart} onSelectPart={onSelectPart} />}
+        <ol className="steps assembly">
+          {list.map((st) => {
+            const parts = stepParts(st)
+            const on = selPart && parts.includes(selPart)
+            return (
+              <li key={stepText(st)} className={`${on ? 'on' : ''}${parts.length ? ' clickable' : ''}`} onClick={() => parts.length && onSelectPart?.(on ? null : parts[0])}>
+                {stepText(st)}
+              </li>
+            )
+          })}
+        </ol>
+      </div>
     </section>
   )
 }
 
-/** Patrón completo: medidas, materiales, diagrama e instrucciones. */
+/** Patrón completo: medidas, materiales, diagrama fijo al lado de las instrucciones. */
 export default function PatternView({ pattern, params, active: activeProp, onSelect: onSelectProp, doneIds }) {
   const [localActive, setLocalActive] = useState(null)
   const active = activeProp ?? localActive
   const onSelect = onSelectProp ?? ((id) => setLocalActive((a) => (a === id ? null : id)))
   const { explain } = useSettings()
+  const [seen, setSeen] = useState(null) // sección que se está leyendo
+  const [pickedAt, setPicked] = useState(null) // sección elegida en las pestañas (y la vuelta activa de ese momento)
+  const picked = pickedAt && pickedAt.active === active ? pickedAt.id : null
+  const [size, setSize] = useState('normal') // tamaño del visor en el celular
+  const [selPart, setSelPart] = useState(null)
+  const textRef = useRef(null)
+
+  const withChart = pattern.sections.filter((s) => chartFor(pattern, s))
+  const shared = !!pattern.chart // un solo diagrama para todo
+  const activeSec = active ? sectionOf(pattern, active) : null
+  const showFig = !!pattern.figure && (picked === '__armado' || (!picked && seen === '__armado'))
+  const viewSec = shared ? null : (pattern.sections.find((s) => s.id === picked) || activeSec || pattern.sections.find((s) => s.id === seen) || withChart[0])
+  const chart = shared ? pattern.chart : chartFor(pattern, viewSec)
+
+  // Qué sección se está leyendo, para mostrar su diagrama.
+  useEffect(() => {
+    if ((shared || withChart.length < 2) && !pattern.figure) return
+    const inside = new Set()
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) inside.add(e.target)
+        else inside.delete(e.target)
+      }
+      // La sección que cruza la línea de lectura y empieza más abajo es la que se está leyendo.
+      const last = [...inside].sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0]
+      if (last) setSeen(last.dataset.sec)
+    }, { rootMargin: getComputedStyle(textRef.current.parentElement).display === 'grid' ? '-35% 0px -55% 0px' : '-68% 0px -22% 0px' })
+    textRef.current?.querySelectorAll('[data-sec]').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [pattern, shared, withChart.length])
+
+  const pickSec = (id) => {
+    setPicked({ id, active })
+    document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
     <div className="pattern">
@@ -95,49 +155,85 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
       <h3>Materiales</h3>
       <Materials pattern={pattern} params={params} />
 
-      {pattern.chart && (
-        <>
-          <h3>Diagrama</h3>
-          <p className="hint">Toca una vuelta en el diagrama o en las instrucciones para resaltarla.</p>
-          <ChartBlock chart={pattern.chart} active={active} onSelect={onSelect} />
-        </>
-      )}
-
-      <div className="row-between">
-        <h3>Instrucciones</h3>
-        <ExplainToggle />
-      </div>
-      {pattern.sections.map((sec) => (
-        <section key={sec.id} className="section">
-          {pattern.sections.length > 1 || sec.repeat ? <h4>{sec.title}</h4> : null}
-          {sec.size && <p className="hint">Mide aproximadamente {sec.size}</p>}
-          {sec.intro && <p className="intro">{sec.intro}</p>}
-          {sec.chart && (
-            <div className="sec-chart">
-              <p className="eyebrow">Diagrama</p>
-              <ChartBlock chart={sec.chart} active={active} onSelect={onSelect} />
-            </div>
-          )}
-          <ol className="rows">
-            {groupRows(sec.rows).map((g) => {
-              const on = g.rows.some((r) => r.id === active)
-              const done = doneIds && g.rows.every((r) => doneIds.has(r.id))
-              return (
-                <li key={g.first.id} className={`rowline${on ? ' on' : ''}${done ? ' done' : ''}`} onClick={() => onSelect(g.first.id)}>
-                  <span className="label">{g.label}</span>
-                  <span className="text">
-                    {g.first.text}
-                    {explain && <span className="long">{g.rows.length > 1 ? `Haz esto en ${g.rows.length} vueltas seguidas. ` : ''}{g.first.long}</span>}
-                    {g.first.notes.map((n) => <span key={n} className="note">{n}</span>)}
+      <div className={`pv-layout${chart ? '' : ' no-chart'}`}>
+        {chart && (
+          <aside className={`pv-viewer size-${size}`}>
+            {((!shared && withChart.length > 1) || pattern.figure) && (
+              <div className="sec-tabs" role="tablist" aria-label="Diagrama de cada pieza">
+                {pattern.figure && (
+                  <button type="button" role="tab" aria-selected={showFig} className={showFig ? 'on' : ''} onClick={() => pickSec('__armado')}>Armado</button>
+                )}
+                {withChart.map((s) => (
+                  <button key={s.id} type="button" role="tab" aria-selected={!showFig && s.id === viewSec?.id} className={!showFig && s.id === viewSec?.id ? 'on' : ''} onClick={() => pickSec(s.id)}>
+                    {s.title.replace(/ \((haz|repite).*\)$/, '')}
+                  </button>
+                ))}
+              </div>
+            )}
+            {showFig ? (
+              <div className="viewer fig-viewer">
+                <div className="viewer-bar"><span className="viewer-title">Cómo queda armado</span></div>
+                <FigurePanel pattern={pattern} selPart={selPart} onSelectPart={setSelPart} />
+              </div>
+            ) : (
+              <>
+                <ChartViewer
+                  key={shared ? 'all' : viewSec?.id}
+                  chart={chart}
+                  active={active}
+                  onSelect={onSelect}
+                  title={shared || withChart.length < 2 ? 'Diagrama' : viewSec?.title.replace(/ \((haz|repite).*\)$/, '')}
+                />
+                <div className="viewer-foot">
+                  <div className="help-full"><ChartHelp chart={chart} /></div>
+                  <details className="help-mini">
+                    <summary>¿Cómo leer el diagrama?</summary>
+                    <ChartHelp chart={chart} />
+                  </details>
+                  <span className="viewer-size">
+                    {size !== 'min' && <button type="button" onClick={() => setSize('min')}>Ocultar ▴</button>}
+                    {size !== 'normal' && <button type="button" onClick={() => setSize('normal')}>{size === 'min' ? 'Mostrar ▾' : 'Achicar'}</button>}
+                    {size !== 'max' && <button type="button" onClick={() => setSize('max')}>Agrandar</button>}
                   </span>
-                </li>
-              )
-            })}
-          </ol>
-          {sec.outro && <p className="intro">{sec.outro}</p>}
-        </section>
-      ))}
-      <Assembly steps={pattern.assembly} />
+                </div>
+              </>
+            )}
+          </aside>
+        )}
+
+        <div className="pv-text" ref={textRef}>
+          <div className="row-between">
+            <h3>Instrucciones</h3>
+            <ExplainToggle />
+          </div>
+          {chart && <p className="hint">Toca una vuelta en el diagrama o en las instrucciones para resaltarla.</p>}
+          {pattern.sections.map((sec) => (
+            <section key={sec.id} id={`sec-${sec.part || sec.id}`} data-sec={sec.id} className={`section${sec.part && sec.part === selPart ? ' part-on' : ''}`}>
+              {pattern.sections.length > 1 || sec.repeat ? <h4>{sec.title}</h4> : null}
+              {sec.size && <p className="hint">Mide aproximadamente {sec.size}</p>}
+              {sec.intro && <p className="intro">{sec.intro}</p>}
+              <ol className="rows">
+                {groupRows(sec.rows).map((g) => {
+                  const on = g.rows.some((r) => r.id === active)
+                  const done = doneIds && g.rows.every((r) => doneIds.has(r.id))
+                  return (
+                    <li key={g.first.id} className={`rowline${on ? ' on' : ''}${done ? ' done' : ''}`} onClick={() => onSelect(g.first.id)}>
+                      <span className="label">{g.label}</span>
+                      <span className="text">
+                        {g.first.text}
+                        {explain && <span className="long">{g.rows.length > 1 ? `Haz esto en ${g.rows.length} vueltas seguidas. ` : ''}{g.first.long}</span>}
+                        {g.first.notes.map((n) => <span key={n} className="note">{n}</span>)}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ol>
+              {sec.outro && <p className="intro">{sec.outro}</p>}
+            </section>
+          ))}
+          <Assembly pattern={pattern} selPart={selPart} onSelectPart={setSelPart} showFigure={!chart} />
+        </div>
+      </div>
     </div>
   )
 }

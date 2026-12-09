@@ -1,5 +1,6 @@
 // Armador de amigurumi: junta varias piezas en un solo patrón con instrucciones de armado.
 import { fmt } from './builder.js'
+import { modelFigure } from './figure.js'
 
 // Las medidas de cada pieza son proporcionales al alto total (S).
 export const MODELS = {
@@ -52,8 +53,8 @@ export const MODELS = {
     parts: [
       { id: 'cabeza', title: 'Cuerpo con cabeza', shape: 'ovoide', params: (S) => ({ width: 0.75 * S, height: 0.9 * S, form: 'huevo', head: true }) },
       { id: 'alas', title: 'Alas', shape: 'cupula', count: 2, params: (S) => ({ diameter: 0.25 * S, depth: 0.08 * S }) },
-      { id: 'pico', title: 'Pico', shape: 'cono', color: 'En naranja o amarillo oscuro.', params: (S) => ({ diameter: 0.1 * S, height: 0.08 * S, tip: 'aguda', end: 'abierto' }) },
-      { id: 'piernas', title: 'Patitas', shape: 'tubo', count: 2, optional: true, color: 'En naranja.', params: (S) => ({ diameter: 0.07 * S, length: 0.12 * S, start: 'plano', end: 'abierto' }) },
+      { id: 'pico', title: 'Pico', shape: 'cono', tint: '#f7b267', color: 'En naranja o amarillo oscuro.', params: (S) => ({ diameter: 0.1 * S, height: 0.08 * S, tip: 'aguda', end: 'abierto' }) },
+      { id: 'piernas', title: 'Patitas', shape: 'tubo', count: 2, optional: true, tint: '#f7b267', color: 'En naranja.', params: (S) => ({ diameter: 0.07 * S, length: 0.12 * S, start: 'plano', end: 'abierto' }) },
     ],
     face: 'Si quieres, borda o pega unos cachetes rosados debajo de los ojos.',
   },
@@ -105,11 +106,11 @@ MODELS.pinguino = {
   name: 'Pingüino', icon: 'penguin',
   description: 'Cuerpo y cabeza en una pieza, barriguita blanca, aletas y patas.',
   parts: [
-    { id: 'cabeza', title: 'Cuerpo con cabeza', shape: 'ovoide', color: 'En negro o azul oscuro.', params: (S) => ({ width: 0.7 * S, height: 0.95 * S, form: 'huevo', head: true }) },
+    { id: 'cabeza', title: 'Cuerpo con cabeza', shape: 'ovoide', tint: '#9fb0c8', color: 'En negro o azul oscuro.', params: (S) => ({ width: 0.7 * S, height: 0.95 * S, form: 'huevo', head: true }) },
     { id: 'barriga', title: 'Barriga', shape: 'ovalo', color: 'En blanco.', params: (S) => ({ length: 0.6 * S, width: 0.42 * S }), step: 'Barriga: cósela en el frente, centrada, con la parte más angosta hacia arriba, justo debajo de los ojos.' },
-    { id: 'alas', title: 'Aletas', shape: 'hoja', count: 2, params: (S) => ({ length: 0.38 * S, width: 0.17 * S }) },
-    { id: 'pico', title: 'Pico', shape: 'cono', color: 'En naranja o amarillo.', params: (S) => ({ diameter: 0.1 * S, height: 0.09 * S, tip: 'aguda', end: 'abierto' }) },
-    { id: 'piernas', title: 'Patas', shape: 'ovalo', count: 2, optional: true, color: 'En naranja.', params: (S) => ({ length: 0.2 * S, width: 0.11 * S }) },
+    { id: 'alas', title: 'Aletas', shape: 'hoja', count: 2, tint: '#9fb0c8', params: (S) => ({ length: 0.38 * S, width: 0.17 * S }) },
+    { id: 'pico', title: 'Pico', shape: 'cono', tint: '#f7b267', color: 'En naranja o amarillo.', params: (S) => ({ diameter: 0.1 * S, height: 0.09 * S, tip: 'aguda', end: 'abierto' }) },
+    { id: 'piernas', title: 'Patas', shape: 'ovalo', count: 2, optional: true, tint: '#f7b267', color: 'En naranja.', params: (S) => ({ length: 0.2 * S, width: 0.11 * S }) },
   ],
   legs: 'Patas: cóselas planas debajo del cuerpo, hacia el frente, para que el pingüino se pare.',
 }
@@ -164,6 +165,7 @@ export function combine(parts, gauge, { lookup, build }) {
       sections.push({
         ...s,
         id: `${part.id}-${sec.id}`,
+        part: i === 0 ? part.id : undefined,
         title: (many ? `${part.title}: ${sec.title.replace(/ \((haz|repite).*\)$/, '')}` : part.title) + (count > 1 ? ` (haz ${count})` : sec.repeat ? ` (haz ${sec.repeat})` : ''),
         repeat: count > 1 ? count * (sec.repeat || 1) : sec.repeat,
         intro: [i === 0 ? part.color : null, sec.intro].filter(Boolean).join(' ') || undefined,
@@ -193,28 +195,30 @@ export function assemble({ modelo, size, ...opts }, gauge, deps) {
   const headMax = Math.max(...headCounts)
   const earRound = Math.max(2, Math.round(H * 0.22))
   const steps = []
-  steps.push('Cabeza: antes de rellenarla, coloca los ojos de seguridad donde indica la nota de la cabeza. Luego rellénala bien y ciérrala.')
-  if (has('hocico')) steps.push(`Hocico: rellénalo un poco y cóselo centrado debajo de los ojos, más o menos a ${Math.max(1, Math.round(H * 0.08))} vueltas de ellos. ${model.face}`)
-  else if (model.face) steps.push(`Cara: ${model.face}`)
-  if (has('pico')) steps.push('Pico: rellénalo un poquito y cóselo centrado entre los ojos, justo debajo de ellos.')
+  const add = (parts, text) => steps.push({ text, parts: parts.filter((id) => built[id]) })
+  add(['cabeza'], 'Cabeza: antes de rellenarla, coloca los ojos de seguridad donde indica la nota de la cabeza. Luego rellénala bien y ciérrala.')
+  if (has('hocico')) add(['hocico', 'cabeza'], `Hocico: rellénalo un poco y cóselo centrado debajo de los ojos, más o menos a ${Math.max(1, Math.round(H * 0.08))} vueltas de ellos. ${model.face}`)
+  else if (model.face) add(['cabeza'], `Cara: ${model.face}`)
+  if (has('pico')) add(['pico', 'cabeza'], 'Pico: rellénalo un poquito y cóselo centrado entre los ojos, justo debajo de ellos.')
   if (has('orejas')) {
-    steps.push(`Orejas: ${model.ears || 'cóselas'} a cada lado de la parte de arriba de la cabeza, entre la V${earRound} y la V${earRound + 2} de la cabeza, con unos ${Math.round(headMax * 0.35)} puntos de separación entre ellas.`)
+    add(['orejas', 'cabeza'], `Orejas: ${model.ears || 'cóselas'} a cada lado de la parte de arriba de la cabeza, entre la V${earRound} y la V${earRound + 2} de la cabeza, con unos ${Math.round(headMax * 0.35)} puntos de separación entre ellas.`)
   }
-  if (has('cuerpo')) steps.push('Cuello: rellena bien el cuerpo, sobre todo la parte del cuello, y cose la cabeza encima de la abertura, centrada. Agrega relleno antes de terminar la costura para que la cabeza quede firme.')
-  for (const p of included) if (p.step) steps.push(p.step)
-  if (has('alas')) steps.push(`${built.alas.title === 'Hoja' ? 'Aletas' : 'Alas'}: no las rellenes. Cose una a cada lado del cuerpo, a la altura de la mitad, por la parte más ancha.`)
-  if (has('brazos')) steps.push('Brazos: rellena solo la parte redondeada (la mano), aplana la abertura y cose uno a cada lado del cuerpo, 1 o 2 vueltas debajo del cuello.')
-  if (has('piernas')) steps.push(model.legs || (modelo === 'pollito'
+  if (has('cuerpo')) add(['cuerpo', 'cabeza'], 'Cuello: rellena bien el cuerpo, sobre todo la parte del cuello, y cose la cabeza encima de la abertura, centrada. Agrega relleno antes de terminar la costura para que la cabeza quede firme.')
+  for (const p of included) if (p.step) add([p.id], p.step)
+  if (has('alas')) add(['alas'], `${built.alas.title === 'Hoja' ? 'Aletas' : 'Alas'}: no las rellenes. Cose una a cada lado del cuerpo, a la altura de la mitad, por la parte más ancha.`)
+  if (has('brazos')) add(['brazos', 'cuerpo'], 'Brazos: rellena solo la parte redondeada (la mano), aplana la abertura y cose uno a cada lado del cuerpo, 1 o 2 vueltas debajo del cuello.')
+  if (has('piernas')) add(['piernas'], model.legs || (modelo === 'pollito'
     ? 'Patitas: rellénalas un poco y cóselas debajo del cuerpo, separadas, para que el pollito se pare.'
     : 'Piernas: rellénalas y cóselas en la parte de abajo del cuerpo, un poco separadas, para que el muñeco quede sentado.'))
-  if (has('cola')) steps.push('Cola: cósela atrás, en la parte de abajo del cuerpo.')
-  steps.push('Esconde todas las hebras dentro de la pieza. ¡Listo!')
+  if (has('cola')) add(['cola'], 'Cola: cósela atrás, en la parte de abajo del cuerpo.')
+  add([], 'Esconde todas las hebras dentro de la pieza. ¡Listo!')
 
   return {
     title: `${model.name} de ${fmt(S)} cm`,
     chart: null,
     sections,
     assembly: steps,
+    figure: modelFigure(modelo, included),
     size: `Medida aproximada: ${fmt(S)} cm de alto${has('cuerpo') ? ' sentado' : ''}. Cabeza: ${head.size.replace('Medida aproximada: ', '')}`,
     meters,
     stuffing: true,

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import PatternView, { ExplainToggle, Assembly } from '../components/PatternView.jsx'
+import PatternView, { ExplainToggle, Assembly, chartFor } from '../components/PatternView.jsx'
+import ChartViewer from '../components/ChartViewer.jsx'
 import { generate, shapeById } from '../engine/shapes.js'
 import { usePattern, updatePattern, deletePattern, useSettings } from '../store.js'
 import { describeGauge } from '../engine/gauge.js'
@@ -78,7 +79,7 @@ export default function PatternDetail({ id }) {
         {finished ? (
           <div className="finished">
             <strong>¡Terminaste esta pieza! 🎉</strong>
-            <Assembly steps={pattern.assembly} />
+            <Assembly pattern={pattern} />
             <div className="counter-actions">
               <button className="btn ghost" onClick={back}>Volver al último paso</button>
               <button className="btn" onClick={restart}>Tejer otra igual</button>
@@ -94,13 +95,18 @@ export default function PatternDetail({ id }) {
               </span>
               <ExplainToggle />
             </div>
-            <div className="now">
-              <span className="big-label">{row.label}</span>
-              <div>
-                <p className="now-text">{row.text}</p>
-                {explain && <p className="long">{row.long}</p>}
-                {row.notes.map((n) => <p key={n} className="note">{n}</p>)}
+            <div className={`now-wrap${chartFor(pattern, sec) ? ' with-chart' : ''}`}>
+              <div className="now">
+                <span className="big-label">{row.label}</span>
+                <div>
+                  <p className="now-text">{row.text}</p>
+                  {explain && <p className="long">{row.long}</p>}
+                  {row.notes.map((n) => <p key={n} className="note">{n}</p>)}
+                </div>
               </div>
+              {chartFor(pattern, sec) && (
+                <ChartViewer key={sec.id} compact chart={chartFor(pattern, sec)} active={row.id} title={pattern.sections.length > 1 ? sec.title.replace(/ \((haz|repite).*\)$/, '') : 'Diagrama'} />
+              )}
             </div>
             <div className="tally">
               <span>Puntos de esta vuelta:</span>

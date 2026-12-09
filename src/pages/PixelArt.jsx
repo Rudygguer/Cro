@@ -42,19 +42,48 @@ function flood(cells, w, h, x, y, color) {
   return out
 }
 
+/** Zona de la imagen con dibujo (sin bordes blancos ni transparentes). */
+function findContent(image) {
+  const W = image.naturalWidth
+  const H = image.naturalHeight
+  const k = Math.min(1, 300 / Math.max(W, H))
+  const w = Math.max(1, Math.round(W * k))
+  const h = Math.max(1, Math.round(H * k))
+  const cv = document.createElement('canvas')
+  cv.width = w
+  cv.height = h
+  const ctx = cv.getContext('2d')
+  ctx.drawImage(image, 0, 0, w, h)
+  const d = ctx.getImageData(0, 0, w, h).data
+  let x0 = w, y0 = h, x1 = -1, y1 = -1
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = 4 * (y * w + x)
+      const empty = d[i + 3] < 25 || (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235)
+      if (!empty) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+    }
+  }
+  if (x1 < 0) return { x: 0, y: 0, w: W, h: H }
+  const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03)
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad)
+  return { x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k }
+}
+
 function resize(d, w, h) {
   const cells = new Array(w * h).fill(0)
   for (let y = 0; y < Math.min(h, d.h); y++) for (let x = 0; x < Math.min(w, d.w); x++) cells[y * w + x] = d.cells[y * d.w + x]
   return { ...d, w, h, cells }
 }
 
-function Editor({ draft, setDraft, color, tool, pushUndo }) {
+function Editor({ draft, setDraft, color, tool, pushUndo, zoom }) {
   const wrap = useRef(null)
   const canvas = useRef(null)
   const [width, setWidth] = useState(320)
   const drawing = useRef(false)
   const { w, h, cells, colors } = draft
-  const cell = Math.max(4, Math.min(30, Math.floor(width / w)))
+  // Todo el dibujo cabe en la pantalla (ancho y alto); el zoom lo agranda.
+  const fit = Math.min(width / w, (window.innerHeight * 0.62) / h)
+  const cell = Math.max(3, Math.min(40, Math.floor(fit * zoom)))
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
@@ -115,8 +144,9 @@ function Editor({ draft, setDraft, color, tool, pushUndo }) {
     <div className="pixel-editor" ref={wrap}>
       <canvas
         ref={canvas}
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drawing.current = true; pushUndo(); paint(e) }}
-        onPointerMove={(e) => { if (drawing.current && tool !== 'balde') paint(e) }}
+        style={{ touchAction: tool === 'mover' ? 'auto' : 'none', cursor: tool === 'mover' ? 'grab' : 'crosshair' }}
+        onPointerDown={(e) => { if (tool === 'mover') return; e.currentTarget.setPointerCapture(e.pointerId); drawing.current = true; pushUndo(); paint(e) }}
+        onPointerMove={(e) => { if (drawing.current && tool !== 'balde' && tool !== 'mover') paint(e) }}
         onPointerUp={() => { drawing.current = false }}
         onPointerCancel={() => { drawing.current = false }}
       />
@@ -133,8 +163,10 @@ export default function PixelArt({ query }) {
   const [tool, setTool] = useState('lapiz')
   const [undo, setUndo] = useState([])
   const [gauge, setGauge] = useState(editing?.gauge || settings.gauge)
-  const [img, setImg] = useState(null)
-  const [imgOpts, setImgOpts] = useState({ colors: 4, white: true, width: 40 })
+  const [img, setImg] = useState(null) // { image, url, crop }
+  const [importing, setImporting] = useState(false)
+  const [imgOpts, setImgOpts] = useState({ colors: 4, white: true, unit: 'cm', value: 20, trim: true })
+  const [zoom, setZoom] = useState(1)
   const [size, setSize] = useState({ w: draft.w, h: draft.h })
 
   useEffect(() => {
@@ -160,17 +192,37 @@ export default function PixelArt({ query }) {
 
   // ---------- Imagen ----------
   const ratio = draft.technique === 'c2c' ? 1 : row / st
-  const convert = (image, opts) => {
-    const w = Math.max(4, Math.min(MAX_SIDE, Math.round(opts.width)))
-    const h = Math.max(4, Math.min(MAX_SIDE, Math.round((w * image.naturalHeight * ratio) / image.naturalWidth)))
+  // Tamaño en cuadritos que tendrá la imagen.
+  const block = 3.6 / st // cm por bloque de C2C
+  const plan = (() => {
+    if (!img) return null
+    const r = imgOpts.trim ? img.crop : { x: 0, y: 0, w: img.image.naturalWidth, h: img.image.naturalHeight }
+    const v = Math.max(1, Number(imgOpts.value) || 1)
+    let w = imgOpts.unit === 'cm' ? Math.round(draft.technique === 'c2c' ? v / block : v * st) : Math.round(v)
+    w = Math.max(4, w)
+    let h = Math.max(4, Math.round((w * r.h * ratio) / r.w))
+    const tooBig = w > MAX_SIDE || h > MAX_SIDE
+    if (tooBig) {
+      const k = MAX_SIDE / Math.max(w, h)
+      w = Math.max(4, Math.floor(w * k))
+      h = Math.max(4, Math.floor(h * k))
+    }
+    const cm = draft.technique === 'c2c' ? [w * block, h * block] : [w / st, h / row]
+    return { r, w, h, cm, tooBig }
+  })()
+  const convert = () => {
+    const { r, w, h } = plan
     const cv = document.createElement('canvas')
     cv.width = w
     cv.height = h
     const ctx = cv.getContext('2d')
     ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(image, 0, 0, w, h)
-    const { cells, colors } = quantize(ctx.getImageData(0, 0, w, h).data, w, h, opts.colors, opts.white)
+    ctx.drawImage(img.image, r.x, r.y, r.w, r.h, 0, 0, w, h)
+    const { cells, colors } = quantize(ctx.getImageData(0, 0, w, h).data, w, h, imgOpts.colors, imgOpts.white)
     replace({ ...draft, w, h, cells: decodeCells(cells, w * h), colors })
+    setImporting(false)
+    setZoom(1)
+    setTimeout(() => document.querySelector('.pixel-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
   }
   const onFile = (e) => {
     const file = e.target.files?.[0]
@@ -178,17 +230,15 @@ export default function PixelArt({ query }) {
     const url = URL.createObjectURL(file)
     const image = new Image()
     image.onload = () => {
-      setImg(image)
-      convert(image, imgOpts)
+      if (img?.url) URL.revokeObjectURL(img.url)
+      setImg({ image, url, crop: findContent(image) })
+      setImporting(true)
+      setTimeout(() => document.querySelector('.import')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
     }
     image.src = url
     e.target.value = ''
   }
-  const setOpt = (k, v) => {
-    const o = { ...imgOpts, [k]: v }
-    setImgOpts(o)
-    if (img) convert(img, o)
-  }
+  const setOpt = (k, v) => setImgOpts((o) => ({ ...o, [k]: v }))
 
   // ---------- Colores ----------
   const addColor = (id) => {
@@ -254,12 +304,17 @@ export default function PixelArt({ query }) {
       <section className="panel">
         <div className="pixel-tools">
           <div className="seg" role="group" aria-label="Herramienta">
-            {[['lapiz', '✏️ Lápiz'], ['balde', '🪣 Rellenar'], ['borrar', '🧽 Borrar']].map(([id, label]) => (
+            {[['lapiz', '✏️ Lápiz'], ['balde', '🪣 Rellenar'], ['borrar', '🧽 Borrar'], ['mover', '✋ Mover']].map(([id, label]) => (
               <button key={id} type="button" className={tool === id ? 'on' : ''} onClick={() => setTool(id)}>{label}</button>
             ))}
           </div>
           <button type="button" className="btn ghost" onClick={doUndo} disabled={!undo.length}>↶ Deshacer</button>
           <button type="button" className="btn ghost" onClick={clear}>Limpiar</button>
+          <span className="seg" role="group" aria-label="Zoom">
+            <button type="button" onClick={() => setZoom((z) => Math.max(1, z / 1.5))} disabled={zoom <= 1} aria-label="Alejar">−</button>
+            <button type="button" onClick={() => setZoom(1)} className={zoom === 1 ? 'on' : ''}>Ajustar</button>
+            <button type="button" onClick={() => setZoom((z) => Math.min(8, z * 1.5))} aria-label="Acercar">+</button>
+          </span>
         </div>
 
         <div className="swatches">
@@ -287,9 +342,9 @@ export default function PixelArt({ query }) {
           )}
         </div>
 
-        <Editor draft={draft} setDraft={setDraft} color={color} tool={tool} pushUndo={pushUndo} />
+        <Editor draft={draft} setDraft={setDraft} color={color} tool={tool} pushUndo={pushUndo} zoom={zoom} />
         <p className="hint">
-          {draft.w} × {draft.h} cuadritos · medirá unos <strong>{real}</strong>. Las líneas azules marcan cada 10 cuadritos.
+          {draft.w} × {draft.h} cuadritos · medirá unos <strong>{real}</strong>. Las líneas azules marcan cada 10 cuadritos.{zoom > 1 ? ' Usa ✋ Mover para desplazarte por el dibujo.' : ''}
         </p>
 
         <details className="pixel-more">
@@ -305,28 +360,75 @@ export default function PixelArt({ query }) {
           <p className="hint">Para que mida unos {fmt(Number(size.w) / st || 0)} cm de ancho en tapestry. Si achicas, se recorta por abajo y por la derecha.</p>
         </details>
 
-        <details className="pixel-more">
-          <summary>Convertir una imagen</summary>
-          <label className="btn ghost file-btn">
-            📷 Elegir imagen
-            <input type="file" accept="image/*" onChange={onFile} hidden />
-          </label>
-          <div className="two">
-            <label className="field"><span>Ancho (cuadritos)</span>
-              <input type="number" inputMode="numeric" min="4" max={MAX_SIDE} value={imgOpts.width} onChange={(e) => setImgOpts((o) => ({ ...o, width: e.target.value }))} onBlur={(e) => setOpt('width', Number(e.target.value) || 40)} />
-            </label>
-            <label className="field"><span>Colores</span>
-              <select value={imgOpts.colors} onChange={(e) => setOpt('colors', Number(e.target.value))}>
-                {[2, 3, 4, 5, 6, 8].map((n) => <option key={n} value={n}>{n} colores</option>)}
-              </select>
-            </label>
+        <div className="pixel-more import">
+          <div className="row-between">
+            <strong>Convertir una imagen</strong>
+            <span>
+              {img && !importing && <button type="button" className="linklike" onClick={() => setImporting(true)}>Ajustar la última imagen</button>}
+              <label className="btn ghost file-btn">
+                📷 Elegir imagen
+                <input type="file" accept="image/*" onChange={onFile} hidden />
+              </label>
+            </span>
           </div>
-          <label className="switch">
-            <input type="checkbox" checked={imgOpts.white} onChange={(e) => setOpt('white', e.target.checked)} />
-            <span>Fondo blanco</span>
-          </label>
-          <p className="hint">Funcionan mejor los dibujos simples con pocos colores, como logos, caricaturas o emojis. Después puedes retocar a mano.</p>
-        </details>
+          {img && importing && plan && (
+            <div className="import-panel">
+              <div className="import-preview">
+                <div className="crop-wrap">
+                  <img src={img.url} alt="Imagen elegida" />
+                  {imgOpts.trim && (
+                    <span className="crop-box" style={{
+                      left: `${(plan.r.x / img.image.naturalWidth) * 100}%`, top: `${(plan.r.y / img.image.naturalHeight) * 100}%`,
+                      width: `${(plan.r.w / img.image.naturalWidth) * 100}%`, height: `${(plan.r.h / img.image.naturalHeight) * 100}%`,
+                    }} />
+                  )}
+                </div>
+              </div>
+              <div>
+                <label className="switch">
+                  <input type="checkbox" checked={imgOpts.trim} onChange={(e) => setOpt('trim', e.target.checked)} />
+                  <span>Quitar los bordes vacíos</span>
+                </label>
+                <div className="two">
+                  <label className="field"><span>Ancho</span>
+                    <input type="number" inputMode="decimal" min="1" value={imgOpts.value} onChange={(e) => setOpt('value', e.target.value)} />
+                  </label>
+                  <label className="field"><span>Medido en</span>
+                    <select value={imgOpts.unit} onChange={(e) => {
+                      const unit = e.target.value
+                      setImgOpts((o) => ({ ...o, unit, value: unit === 'cm' ? Math.round(plan.cm[0]) : plan.w }))
+                    }}>
+                      <option value="cm">centímetros</option>
+                      <option value="cuadritos">cuadritos</option>
+                    </select>
+                  </label>
+                </div>
+                <p className="result-line">
+                  Quedará de <strong>{plan.w} × {plan.h} cuadritos</strong>
+                  {' '}(unos {fmt(plan.cm[0])} × {fmt(plan.cm[1])} cm en {draft.technique === 'c2c' ? 'C2C' : 'tapestry'}).
+                </p>
+                {plan.tooBig && <p className="note">Era muy grande: lo reduje a {MAX_SIDE} cuadritos como máximo por lado.</p>}
+                <p className="hint">El alto se calcula solo para que la imagen no se deforme.</p>
+                <div className="two">
+                  <label className="field"><span>Colores</span>
+                    <select value={imgOpts.colors} onChange={(e) => setOpt('colors', Number(e.target.value))}>
+                      {[2, 3, 4, 5, 6, 8].map((n) => <option key={n} value={n}>{n} colores</option>)}
+                    </select>
+                  </label>
+                  <label className="switch">
+                    <input type="checkbox" checked={imgOpts.white} onChange={(e) => setOpt('white', e.target.checked)} />
+                    <span>Fondo blanco</span>
+                  </label>
+                </div>
+                <div className="counter-actions">
+                  <button type="button" className="btn ghost" onClick={() => setImporting(false)}>Cancelar</button>
+                  <button type="button" className="btn" onClick={convert}>Convertir</button>
+                </div>
+              </div>
+            </div>
+          )}
+          {!importing && <p className="hint">Funcionan mejor los dibujos simples con pocos colores, como logos, caricaturas o emojis. Después puedes retocar a mano.</p>}
+        </div>
 
         <details className="pixel-more">
           <summary>Empezar con un ejemplo</summary>
