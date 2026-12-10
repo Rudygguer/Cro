@@ -3,8 +3,10 @@
 //   inc = aumento (1 → 2)
 //   dec = disminución (2 → 1)
 //   sc3 = 3 puntos bajos en el mismo punto (1 → 3)
-export const CONSUMES = { sc: 1, inc: 1, dec: 2, sc3: 1 }
-export const PRODUCES = { sc: 1, inc: 2, dec: 1, sc3: 3 }
+//   csc = punto bajo sobre una cadeneta nueva (0 → 1)
+//   skip = punto que se deja sin tejer (1 → 0)
+export const CONSUMES = { sc: 1, inc: 1, dec: 2, sc3: 1, csc: 0, skip: 1 }
+export const PRODUCES = { sc: 1, inc: 2, dec: 1, sc3: 3, csc: 1, skip: 0 }
 
 export const sumProduced = (tokens) => tokens.reduce((n, t) => n + PRODUCES[t.k], 0)
 export const sumConsumed = (tokens) => tokens.reduce((n, t) => n + CONSUMES[t.k], 0)

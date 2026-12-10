@@ -24,25 +24,62 @@ const MIN_SHARE = 0.004 // un color tiene que ocupar al menos esto para contar c
 
 const keyOf = (c) => ((c[0] >> 3) << 10) | ((c[1] >> 3) << 5) | (c[2] >> 3)
 
+/** ¿El color c es una mezcla entre a y b (un borde suavizado) y no un color propio? */
+function isBlend(c, a, b) {
+  if (colorDist(a, b) < SEP) return false // a y b se parecen: no hay borde
+  if (colorDist(c, a) < SEP / 4 || colorDist(c, b) < SEP / 4) return false // c es uno de los dos
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+  const len = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+  const t = ((c[0] - a[0]) * d[0] + (c[1] - a[1]) * d[1] + (c[2] - a[2]) * d[2]) / len
+  if (t < 0.04 || t > 0.96) return false
+  const p = [a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]]
+  return colorDist(c, p) < 2500
+}
+
 /**
- * Agrupa los píxeles en cubetas de color (5 bits por canal). Con el ancho `w`, cuenta solo
- * los píxeles "estables" (iguales a sus 4 vecinos): así los bordes suavizados entre dos
- * colores no aparecen como un color nuevo (el beige entre el negro y el blanco, por ejemplo).
+ * Agrupa los píxeles en cubetas de color (5 bits por canal). Con el ancho `w`, no cuenta
+ * los bordes suavizados (un píxel que es la mezcla de los colores de sus dos lados, como el
+ * beige entre el negro y el blanco), pero sí los contornos finos de un color propio.
  */
 function histogram(data, n, w) {
   let keep = null
   if (w) {
     const h = Math.floor(n / w)
+    const rgb = new Float32Array(n * 3)
     const keys = new Uint16Array(n)
-    for (let i = 0; i < n; i++) keys[i] = keyOf(px(data, i))
-    keep = new Uint8Array(n)
-    let kept = 0
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    for (let i = 0; i < n; i++) {
+      const c = px(data, i)
+      rgb[3 * i] = c[0]; rgb[3 * i + 1] = c[1]; rgb[3 * i + 2] = c[2]
+      keys[i] = keyOf(c)
+    }
+    const at = (i) => [rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]]
+    keep = new Uint8Array(n).fill(1)
+    let kept = n
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x
       const k = keys[i]
-      if (keys[i - 1] === k && keys[i + 1] === k && keys[i - w] === k && keys[i + w] === k) { keep[i] = 1; kept++ }
+      const lr = x > 0 && x < w - 1
+      const ud = y > 0 && y < h - 1
+      if (lr && ud && keys[i - 1] === k && keys[i + 1] === k && keys[i - w] === k && keys[i + w] === k) continue
+      const c = at(i)
+      // Se mira de lado a lado, de arriba abajo y en las dos diagonales (las que caben en la imagen).
+      const pairs = []
+      if (lr) pairs.push([i - 1, i + 1])
+      if (ud) pairs.push([i - w, i + w])
+      if (lr && ud) pairs.push([i - w - 1, i + w + 1], [i - w + 1, i + w - 1])
+      for (const [p, q] of pairs) {
+        if (isBlend(c, at(p), at(q))) { keep[i] = 0; kept--; break }
+      }
     }
-    if (kept < n * 0.2) keep = null // foto muy texturizada: mejor contar todo
+    // En el borde de la imagen falta un lado: el píxel sigue lo que se decidió para su vecino de adentro.
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (x > 0 && x < w - 1 && y > 0 && y < h - 1) continue
+      const i = y * w + x
+      const j = Math.min(h - 2, Math.max(1, y)) * w + Math.min(w - 2, Math.max(1, x))
+      if (j < 0 || j >= n || j === i || keep[i] === keep[j]) continue
+      if (colorDist(at(i), at(j)) < SEP / 4) { kept += keep[j] - keep[i]; keep[i] = keep[j] }
+    }
+    if (kept < n * 0.2) keep = null // foto con degradados por todas partes: mejor contar todo
   }
   const map = new Map()
   for (let i = 0; i < n; i++) {
@@ -57,20 +94,34 @@ function histogram(data, n, w) {
 }
 
 /**
- * Colores de la imagen. Sin `count`, los detecta solos (los que ocupan una parte
- * visible de la imagen y se distinguen entre sí). Con `count`, busca esa cantidad.
- * Con `w` (ancho de la imagen) ignora los bordes suavizados.
+ * Colores de la imagen. Sin `count`, los detecta solos: los que ocupan una parte visible
+ * de la imagen, y también los pequeños pero muy distintos (ojos, cachetes, brillos).
+ * Con `count`, busca esa cantidad. Con `w` (ancho de la imagen) ignora los bordes suavizados.
+ * Cada color es el tono que más se repite en su grupo, no un promedio (así un rojo no se
+ * oscurece al mezclarse con el contorno).
  * Devuelve { colors: ['#rrggbb', ...] (de más a menos usado), detected }.
  */
 export function imagePalette(data, n, count = null, maxAuto = 16, w = 0) {
   const hist = histogram(data, n, w)
   const total = hist.reduce((a, b) => a + b.n, 0)
-  // Colores bien distintos, de más a menos frecuentes.
-  const picks = []
+  // Grupos de tonos parecidos (cada uno empieza en su tono más frecuente).
+  const groups = []
   for (const b of hist) {
-    if (picks.length >= 32) break
-    if (b.n / total < MIN_SHARE && picks.length >= 2) break
-    if (picks.every((p) => colorDist(p, b.c) > SEP)) picks.push(b.c)
+    let g = null
+    let bd = SEP
+    for (const x of groups) {
+      const d = colorDist(x.c, b.c)
+      if (d < bd) { bd = d; g = x }
+    }
+    if (g) g.n += b.n
+    else if (groups.length < 64) groups.push({ c: b.c, n: b.n })
+  }
+  groups.sort((a, b) => b.n - a.n)
+  const picks = []
+  for (const g of groups) {
+    const share = g.n / total
+    const far = picks.every((p) => colorDist(p, g.c) > 2 * SEP)
+    if (picks.length < 2 || share >= MIN_SHARE || (far && share >= MIN_SHARE / 10)) picks.push(g.c)
   }
   const detected = Math.max(1, Math.min(maxAuto, picks.length))
   const k = Math.max(1, Math.min(count || detected, hist.length))
@@ -81,7 +132,7 @@ export function imagePalette(data, n, count = null, maxAuto = 16, w = 0) {
     if (centers.every((p) => colorDist(p, b.c) > SEP / 4)) centers.push(b.c)
   }
   // Ajuste fino (k-medias sobre las cubetas).
-  for (let it = 0; it < 8; it++) {
+  for (let it = 0; it < 6; it++) {
     const acc = centers.map(() => [0, 0, 0, 0])
     for (const b of hist) {
       const j = nearest(b.c, centers)
@@ -89,10 +140,15 @@ export function imagePalette(data, n, count = null, maxAuto = 16, w = 0) {
     }
     centers = centers.map((c, j) => (acc[j][3] ? [acc[j][0] / acc[j][3], acc[j][1] / acc[j][3], acc[j][2] / acc[j][3]] : c))
   }
-  // Orden: de más a menos usado.
+  // Cada grupo se queda con su tono real más frecuente.
   const use = centers.map(() => 0)
-  for (const b of hist) use[nearest(b.c, centers)] += b.n
-  const order = centers.map((c, j) => ({ c, n: use[j] })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n)
+  const top = centers.map(() => null)
+  for (const b of hist) {
+    const j = nearest(b.c, centers)
+    use[j] += b.n
+    if (!top[j] || b.n > top[j].n) top[j] = b
+  }
+  const order = centers.map((c, j) => ({ c: top[j]?.c || c, n: use[j] })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n)
   return { colors: order.map((x) => toHex(x.c)), detected }
 }
 

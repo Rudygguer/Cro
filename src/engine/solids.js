@@ -145,6 +145,16 @@ export function solidPattern({ title, profile, gauge, start = 6, quantum = 6, cl
 const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
 
 export const profiles = {
+  /** Manzana: redonda, un poco más ancha arriba, con un hoyito arriba y otro abajo. */
+  apple(d) {
+    const a = d / 2
+    return joinProfile([{ points: sample((t) => {
+      const th = Math.PI * t
+      const c = Math.cos(th)
+      const dent = (1 - Math.sin(th)) ** 3 * (c > 0 ? 0.14 : -0.26) * a
+      return [a * Math.sin(th) * (1 - 0.08 * c), -0.92 * a * c + dent]
+    }) }])
+  },
   /** Pera: ancha abajo, cuello estrecho y punta redondeada. */
   pear(w, h) {
     const a = w / 2

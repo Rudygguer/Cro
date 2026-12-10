@@ -23,14 +23,16 @@ export function Materials({ pattern, params }) {
   )
 }
 
-export function Legend() {
-  const items = [
-    ['sc', 'pb · punto bajo'],
-    ['inc', 'aum · aumento'],
-    ['dec', 'dism · disminución'],
-    ['sc3', '3 pb en el mismo punto'],
-    ['ch', 'cad · cadeneta'],
-  ]
+export function Legend({ granny = false }) {
+  const items = granny
+    ? [['dc', 'pa · punto alto'], ['tr', 'pad · punto alto doble'], ['ch', 'cad · cadeneta']]
+    : [
+      ['sc', 'pb · punto bajo'],
+      ['inc', 'aum · aumento'],
+      ['dec', 'dism · disminución'],
+      ['sc3', '3 pb en el mismo punto'],
+      ['ch', 'cad · cadeneta'],
+    ]
   return (
     <div className="legend">
       {items.map(([k, t]) => (
@@ -56,6 +58,14 @@ export function ExplainToggle() {
 export function ChartHelp({ chart }) {
   if (chart.type === 'pixel') {
     return <p className="hint">{chart.technique === 'c2c' ? 'Cada cuadrito es un bloque. Toca un cuadrito para ver su diagonal.' : 'Cada cuadrito es un punto bajo. Los números marcan las filas y de qué lado empiezan. Toca un cuadrito para ver su fila.'}{chart.w > 30 || chart.h > 30 ? ' El dibujo está dividido en cuadros de 20 × 20, como un tablero: las letras son las columnas y los números, las filas de cuadros.' : ''}</p>
+  }
+  if (chart.type === 'granny') {
+    return (
+      <>
+        <p className="hint">Cada anillo es una vuelta, desde el centro. Los puntos altos de un grupo salen todos del mismo hueco; los óvalos son cadenetas (en las esquinas, las que forman el pico).</p>
+        <Legend granny />
+      </>
+    )
   }
   if (chart.type === 'profile') return <p className="hint">Cada franja es una vuelta vista de lado: cuanto más ancha, más puntos tiene. La línea punteada es una vuelta por la hebra de atrás.</p>
   return <Legend />

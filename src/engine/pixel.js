@@ -38,9 +38,51 @@ export function nearestYarn(hex) {
   }
   return best
 }
+/**
+ * Nombre en palabras para un color cualquiera, según su tono, qué tan vivo es y qué tan claro.
+ * (Así un café oscuro se llama "café oscuro" y no "vinotinto".)
+ */
+export function colorName(hex) {
+  const [r, g, b] = rgbOf(hex).map((v) => v / 255)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  const d = max - min
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
+  let h = 0
+  if (d) h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  h *= 60
+  if (l > 0.9 && d < 0.1) return 'blanco'
+  if (l < 0.1 || (l < 0.16 && d < 0.1)) return 'negro'
+  if (s < 0.13 || d < 0.06) return l > 0.75 ? 'gris claro' : l < 0.35 ? 'gris oscuro' : 'gris'
+  const tone = (light, base, dark) => (l > 0.78 ? light : l < 0.3 ? dark : base)
+  if (h < 12 || h >= 345) {
+    if (l < 0.33) return s < 0.5 ? 'café oscuro' : 'vinotinto'
+    return l > 0.75 ? 'rosado' : 'rojo'
+  }
+  if (h < 45) {
+    if (l < 0.45 && (s < 0.75 || l < 0.3)) return l < 0.25 ? 'café oscuro' : 'café'
+    if (l > 0.78) return s > 0.6 ? 'durazno' : 'beige'
+    if (l > 0.65 && s < 0.6) return 'color piel'
+    return 'naranja'
+  }
+  if (h < 68) {
+    if (l < 0.35) return 'verde oliva'
+    return l > 0.8 && s < 0.6 ? 'crema' : l < 0.45 ? 'mostaza' : 'amarillo'
+  }
+  if (h < 165) return tone('verde claro', 'verde', 'verde oscuro')
+  if (h < 195) return tone('aguamarina', 'turquesa', 'verde petróleo')
+  if (h < 250) return l > 0.65 ? 'celeste' : l < 0.25 ? 'azul marino' : 'azul'
+  if (h < 290) return tone('lila', 'morado', 'morado oscuro')
+  if (h < 345) {
+    if (l < 0.36) return 'vinotinto'
+    return l > 0.72 ? 'rosado' : 'fucsia'
+  }
+  return 'color'
+}
 /** Un color puede ser un hilo de la lista ('azul') o un color de una imagen ('#1a2b3c'). */
 export const colorById = (id) => {
-  if (typeof id === 'string' && id[0] === '#') return { id, hex: id, name: nearestYarn(id).name, custom: true }
+  if (typeof id === 'string' && id[0] === '#') return { id, hex: id, name: colorName(id), custom: true }
   return YARN_COLORS.find((c) => c.id === id) || YARN_COLORS[0]
 }
 /** Nombres sin repetir: si dos colores se parecen al mismo hilo, "azul 1" y "azul 2". */

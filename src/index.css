@@ -379,3 +379,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--azul); bord
 }
 .pattern .section { scroll-margin-top: calc(var(--top-h, 64px) + 0.75rem); }
 .side-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+button.chip-color { font: inherit; font-size: 0.9rem; cursor: pointer; color: var(--texto); }
+button.chip-color .x { color: var(--vino); font-weight: 700; }
+button.chip-color:hover { border-color: var(--vino); }
+.chip-color.add { border-style: dashed; color: var(--azul); }
+.chip-color.add.on { background: var(--azul); color: #fff; }
+.crop-wrap.dropper { cursor: copy; }
+.crop-wrap.dropper .crop-box { box-shadow: none; }
+
+/* Personalizar: color de cada pieza */
+.part-colors { display: grid; gap: 6px; margin-top: 8px; }
+.part-colors .pc-title { font-weight: 600; font-size: 0.9rem; }
+.pc-row { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 8px; font-size: 0.9rem; }
+.pc-row select { max-width: 150px; }
+.pc-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0003; }
+.field-group .hint { font-size: 0.85rem; opacity: 0.8; margin: 0 0 6px; }

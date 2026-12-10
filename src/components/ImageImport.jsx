@@ -33,7 +33,7 @@ function findContent(image) {
 }
 
 /** Lee la zona elegida de la imagen y busca sus colores reales y si ya viene en cuadritos. */
-function analyze(image, crop, count) {
+function analyze(image, crop, count, removed = [], added = []) {
   const k = Math.min(1, MAX_SIDE / Math.max(crop.w, crop.h))
   const aw = Math.max(1, Math.round(crop.w * k))
   const ah = Math.max(1, Math.round(crop.h * k))
@@ -44,7 +44,13 @@ function analyze(image, crop, count) {
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(image, crop.x, crop.y, crop.w, crop.h, 0, 0, aw, ah)
   const data = ctx.getImageData(0, 0, aw, ah).data
-  const { colors, detected } = imagePalette(data, aw * ah, count, 16, aw)
+  const found = imagePalette(data, aw * ah, count, 16, aw)
+  // Cambios a mano: colores quitados y colores agregados con el gotero.
+  let colors = found.colors.filter((c) => !removed.includes(c))
+  for (const c of added) if (!colors.includes(c)) colors.push(c)
+  if (!colors.length) colors = found.colors.slice(0, 1)
+  colors = colors.slice(0, MAX_COLORS)
+  const detected = found.detected
   const idx = indexPixels(data, aw * ah, colors)
   const grid = detectGrid(idx, aw, ah)
   return { aw, ah, colors, detected, idx, grid }
@@ -83,18 +89,21 @@ export default function ImageImport({ image, url, technique, st, row, onUse, onC
   const [busy, setBusy] = useState(true)
   const [detail, setDetail] = useState(null) // ancho en cuadritos (null = el máximo)
   const [drag, setDrag] = useState(null)
+  const [removed, setRemoved] = useState([])
+  const [added, setAdded] = useState([])
+  const [dropper, setDropper] = useState(false) // gotero: tocar la imagen agrega ese color
 
   // Analizar (en el siguiente cuadro, para que alcance a mostrarse "Analizando…").
   useEffect(() => {
     let alive = true
     const t = setTimeout(() => {
-      const a = analyze(image, crop, count)
+      const a = analyze(image, crop, count, removed, added)
       if (!alive) return
       setAn(a)
       setBusy(false)
     }, 30)
     return () => { alive = false; clearTimeout(t) }
-  }, [image, crop, count])
+  }, [image, crop, count, removed, added])
 
   const ratio = technique === 'c2c' ? 1 : row / st // alto de un cuadrito / ancho
   const block = 3.6 / st // cm por bloque de C2C
@@ -129,8 +138,30 @@ export default function ImageImport({ image, url, technique, st, row, onUse, onC
     ]
   }
   const rectOf = (d) => ({ x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) })
+  const pickColor = (x, y) => {
+    const cv = document.createElement('canvas')
+    cv.width = 1
+    cv.height = 1
+    const ctx = cv.getContext('2d')
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, 1, 1)
+    ctx.drawImage(image, Math.floor(x), Math.floor(y), 1, 1, 0, 0, 1, 1)
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+    const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')
+    setDropper(false)
+    setBusy(true)
+    setRemoved((list) => list.filter((c) => c !== hex))
+    setAdded((list) => (list.includes(hex) ? list : [...list, hex]))
+  }
+  const removeColor = (hex) => {
+    if (!plan || plan.colors.length < 2) return
+    setBusy(true)
+    setAdded((list) => list.filter((c) => c !== hex))
+    setRemoved((list) => [...list, hex])
+  }
   const onDown = (e) => {
     e.preventDefault()
+    if (dropper) { pickColor(...toImg(e)); return }
     e.currentTarget.setPointerCapture(e.pointerId)
     const [x, y] = toImg(e)
     setDrag({ x0: x, y0: y, x1: x, y1: y })
@@ -167,9 +198,9 @@ export default function ImageImport({ image, url, technique, st, row, onUse, onC
     <div className="import-panel">
       <div className="import-sides">
         <figure className="import-side">
-          <figcaption>Tu imagen <span className="hint">· arrastra para recortar</span></figcaption>
+          <figcaption>Tu imagen <span className="hint">· {dropper ? 'toca el color que quieres agregar' : 'arrastra para recortar'}</span></figcaption>
           <div
-            className="crop-wrap"
+            className={`crop-wrap${dropper ? ' dropper' : ''}`}
             ref={box}
             onPointerDown={onDown}
             onPointerMove={onMove}
@@ -193,8 +224,16 @@ export default function ImageImport({ image, url, technique, st, row, onUse, onC
           {plan && (
             <div className="import-colors">
               {plan.colors.map((hex, i) => (
-                <span key={hex} className="chip-color" title={hex}><span className="dot" style={{ background: hex }} />{names[i]}</span>
+                <button type="button" key={hex} className="chip-color" title={`${hex} · tocar para quitar este color`} onClick={() => removeColor(hex)}>
+                  <span className="dot" style={{ background: hex }} />{names[i]} <span className="x" aria-hidden>×</span>
+                </button>
               ))}
+              <button type="button" className={`chip-color add${dropper ? ' on' : ''}`} onClick={() => setDropper((d) => !d)}>
+                💧 {dropper ? 'Toca tu imagen…' : 'Agregar un color'}
+              </button>
+              {(removed.length > 0 || added.length > 0) && (
+                <button type="button" className="linklike" onClick={() => { setBusy(true); setRemoved([]); setAdded([]) }}>Volver a los colores detectados</button>
+              )}
             </div>
           )}
         </figure>

@@ -5,6 +5,7 @@ import PatternView from '../components/PatternView.jsx'
 import { shapeById, presetById, defaultParams, generate, MODELS } from '../engine/shapes.js'
 import { createPattern, useSettings, updateSettings } from '../store.js'
 import { fmt } from '../engine/builder.js'
+import { YARN_COLORS } from '../engine/pixel.js'
 
 function ParamField({ def, value, onChange, params }) {
   if (def.type === 'data') return null
@@ -16,10 +17,31 @@ function ParamField({ def, value, onChange, params }) {
       </label>
     )
   }
+  if (def.type === 'partColors') {
+    const map = value || {}
+    return (
+      <div className="part-colors">
+        <span className="pc-title">{def.label}</span>
+        {def.partsFor(params).map((part) => {
+          const hex = YARN_COLORS.find((c) => c.id === map[part.id])?.hex
+          return (
+            <label key={part.id} className="pc-row">
+              <i className="pc-dot" style={{ background: hex || 'transparent' }} />
+              <span>{part.title}</span>
+              <select value={map[part.id] || ''} onChange={(e) => onChange({ ...map, [part.id]: e.target.value || undefined })}>
+                <option value="">El que quieras</option>
+                {YARN_COLORS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          )
+        })}
+      </div>
+    )
+  }
   if (def.type === 'select') {
     return (
       <label className="field">
-        <span>{def.label}</span>
+        <span>{def.labelFor ? def.labelFor(params) : def.label}</span>
         <select value={value} onChange={(e) => onChange(e.target.value)}>
           {def.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
@@ -79,12 +101,15 @@ export default function Generator({ shapeId, query }) {
 
       <div className="gen-grid">
         <form className="panel" onSubmit={(e) => e.preventDefault()}>
-          <fieldset className="field-group">
-            <legend>Medidas</legend>
-            {shape.params.filter((def) => !def.when || def.when(params)).map((def) => (
-              <ParamField key={def.id} def={def} params={params} value={params[def.id]} onChange={(v) => setParams((p) => ({ ...p, [def.id]: v }))} />
-            ))}
-          </fieldset>
+          {[...new Set(shape.params.map((d) => d.group || 'Medidas'))].map((group) => (
+            <fieldset key={group} className="field-group">
+              <legend>{group}</legend>
+              {group === 'Personalizar' && <p className="hint">Cambia piezas por las de otro animal, agrega accesorios y elige colores. El dibujo y los pasos se actualizan solos.</p>}
+              {shape.params.filter((def) => (def.group || 'Medidas') === group && (!def.when || def.when(params))).map((def) => (
+                <ParamField key={def.id} def={def} params={params} value={params[def.id]} onChange={(v) => setParams((p) => ({ ...p, [def.id]: v }))} />
+              ))}
+            </fieldset>
+          ))}
           <GaugePicker gauge={gauge} onChange={changeGauge} />
         </form>
 

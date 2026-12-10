@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pixelPattern, quantize, encodeCells, decodeCells, exampleDraft, EXAMPLES, rowCellsOf, rowOfCell, colorById } from '../pixel.js'
+import { colorName, pixelPattern, quantize, encodeCells, decodeCells, exampleDraft, EXAMPLES, rowCellsOf, rowOfCell, colorById } from '../pixel.js'
 import { imagePalette, indexPixels, detectGrid, toCells } from '../imageColors.js'
 
 const gauge = { yarn: 'mediano', stitches: 24, rows: 26 }
@@ -124,5 +124,35 @@ describe('colores de la imagen', () => {
     const img = image(w, 1, (x) => (x < 30 ? [255, 0, 0] : x < 60 ? [0, 255, 0] : [0, 0, 255]))
     expect(imagePalette(img, w, 2).colors.length).toBe(2)
     expect(imagePalette(img, w).colors.length).toBe(3)
+  })
+  it('respeta los colores chicos y los contornos (el rojo no se vuelve vinotinto)', () => {
+    const W = 300
+    const img = image(W, W, (x, y) => {
+      const r = Math.hypot(x - 150, y - 150)
+      if (Math.hypot(x - 110, y - 150) < 9 || Math.hypot(x - 190, y - 150) < 9) return [225, 40, 40]
+      if (Math.hypot(x - 150, y - 120) < 4) return [0, 0, 0]
+      if (r < 100) return [248, 208, 40]
+      if (r < 102) return [90, 30, 20]
+      return [255, 255, 255]
+    })
+    const { colors } = imagePalette(img, W * W, null, 16, W)
+    expect(colors).toEqual(expect.arrayContaining(['#ffffff', '#f8d028', '#5a1e14', '#e12828', '#000000']))
+    expect(colors.length).toBe(5)
+  })
+  it('un borde suavizado ancho no crea colores nuevos', () => {
+    // Rayas negras y blancas con una transición de 3 píxeles en gris.
+    const W = 200
+    const img = image(W, W, (x) => {
+      const m = (x + 10) % 40
+      const v = m < 17 ? 0 : m < 20 ? (m - 16) * 64 : m < 37 ? 255 : 255 - (m - 36) * 64
+      return [v, v, v]
+    })
+    expect(imagePalette(img, W * W, null, 16, W).colors.length).toBe(2)
+  })
+  it('nombra los colores como se ven', () => {
+    const cases = { '#ffffff': 'blanco', '#fffffe': 'blanco', '#fdfdf8': 'blanco', '#121212': 'negro', '#000000': 'negro', '#e8302e': 'rojo', '#542d13': 'café oscuro', '#f7d02b': 'amarillo',
+      '#da822b': 'naranja', '#7b1e3c': 'vinotinto', '#81d4fa': 'celeste', '#1f4e89': 'azul', '#43a047': 'verde', '#9e9e9e': 'gris',
+      '#f48fb1': 'rosado', '#6a3d9a': 'morado', '#6d4c41': 'café', '#1b5e20': 'verde oscuro', '#d81b60': 'fucsia' }
+    for (const [hex, name] of Object.entries(cases)) expect([hex, colorName(hex)]).toEqual([hex, name])
   })
 })

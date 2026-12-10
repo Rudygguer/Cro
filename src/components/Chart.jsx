@@ -9,10 +9,16 @@ export function Symbol({ k, x = 0, y = 0, angle = 0, size = 10, active }) {
   const s = size / 2
   const stroke = active ? 'var(--vino)' : 'var(--azul)'
   let d
-  if (k === 'sc') d = `M${-s * 0.7},${-s * 0.7}L${s * 0.7},${s * 0.7}M${s * 0.7},${-s * 0.7}L${-s * 0.7},${s * 0.7}`
+  if (k === 'skip') return null
+  if (k === 'sc' || k === 'csc') d = `M${-s * 0.7},${-s * 0.7}L${s * 0.7},${s * 0.7}M${s * 0.7},${-s * 0.7}L${-s * 0.7},${s * 0.7}`
   else if (k === 'inc') d = `M${-s},${-s}L0,${s}L${s},${-s}`
   else if (k === 'dec') d = `M${-s},${s}L0,${-s}L${s},${s}`
   else if (k === 'sc3') d = `M${-s},${-s}L0,${s}L${s},${-s}M0,${s}L0,${-s}`
+  else if (k === 'dc' || k === 'tr') {
+    // Punto alto: una T con una rayita cruzada (dos rayitas para el punto alto doble).
+    const bars = k === 'tr' ? [-0.05, 0.3] : [0.1]
+    d = `M0,${s}L0,${-s}M${-s * 0.45},${-s}L${s * 0.45},${-s}` + bars.map((b) => `M${-s * 0.3},${s * (b + 0.15)}L${s * 0.3},${s * (b - 0.15)}`).join('')
+  } else if (k === 'sl') return <circle cx={x} cy={y} r={s * 0.3} fill={stroke} />
   else if (k === 'ch') return <ellipse cx={x} cy={y} rx={s * 0.9} ry={s * 0.5} transform={`rotate(${angle} ${x} ${y})`} fill="none" stroke={stroke} strokeWidth={1.4} />
   return (
     <path
@@ -168,27 +174,29 @@ function OvalChart({ chart, active, onSelect }) {
 
 function RowsChart({ chart, active, onSelect }) {
   const sw = GAP * 0.9
-  const maxW = Math.max(...chart.rows.map((t) => t.reduce((a, x) => a + PRODUCES[x.k], 0)), chart.foundation + 1)
+  const maxW = chart.width ? chart.width + 2 : Math.max(...chart.rows.map((t) => t.reduce((a, x) => a + PRODUCES[x.k], 0)), chart.foundation + 1)
   const W = maxW * sw + 70
   const H = (chart.rows.length + 1) * GAP + 20
   return (
     <Frame size={[W, H]} label="Diagrama en filas">
       {chart.foundation > 0 &&
         Array.from({ length: chart.foundation + 1 }, (_, j) => (
-          <Symbol key={j} k="ch" x={(j - chart.foundation / 2) * sw} y={H / 2 - 12} size={sw * 0.9} />
+          <Symbol key={j} k="ch" x={(chart.lefts ? (chart.lefts[0] - (chart.width - 1) / 2) * sw - sw : (-chart.foundation / 2) * sw) + j * sw} y={H / 2 - 12} size={sw * 0.9} />
         ))}
       {chart.rows.map((tokens, i) => {
         const y = H / 2 - 12 - (i + 1) * GAP
         const on = chart.rowIds[i] === active
         const n = tokens.reduce((a, x) => a + PRODUCES[x.k], 0)
         const rtl = i % 2 === 1
-        const items = layoutTokens(tokens, (j) => {
+        // Con `lefts` cada fila va en su sitio real (figuras por silueta); si no, centrada.
+        const x0 = chart.lefts ? (chart.lefts[i] - (chart.width - 1) / 2) * sw : (-(n - 1) / 2) * sw
+        const items = layoutTokens(tokens.filter((t) => t.k !== 'skip'), (j) => {
           const jj = rtl ? n - 1 - j : j
-          return { x: (jj - (n - 1) / 2) * sw, y, angle: 0 }
+          return { x: x0 + jj * sw, y, angle: 0 }
         })
         return (
           <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row" data-row={chart.rowIds[i]}>
-            <rect x={(-n / 2) * sw - 4} y={y - GAP / 2} width={n * sw + 8} height={GAP} rx={4} className={on ? 'band on' : 'band'} />
+            <rect x={x0 - sw / 2 - 4} y={y - GAP / 2} width={n * sw + 8} height={GAP} rx={4} className={on ? 'band on' : 'band'} />
             <text x={-W / 2 + 4} y={y + 4} className="chart-label">{rtl ? '←' : '→'} {(chart.start || 0) + i + 1}</text>
             {items.map((it, j) => <Symbol key={j} {...it} size={sw * 0.7} active={on} />)}
           </g>
@@ -383,7 +391,82 @@ function PixelChart({ chart, active, onSelect }) {
   )
 }
 
-const CHARTS = { radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart, pixel: PixelChart }
+/** Granny: grupos de puntos altos en abanico, separados por cadenetas; las esquinas en su sitio. */
+function GrannyChart({ chart, active, onSelect }) {
+  const G = 28
+  const R = ((chart.rounds.length + 0.9) * G) / (chart.sides === 3 ? 0.5 : chart.sides === 4 ? 0.71 : 0.87)
+  const weight = (e) => (e.k === 'grp' ? (e.n >= 3 ? 1.6 : e.n === 2 ? 1.2 : 0.8) : 0.45 * e.n)
+  return (
+    <Frame size={[2 * R + 10, 2 * R + 10]} label="Diagrama del granny">
+      {chart.rounds.map((round, i) => {
+        const rr = (i + 0.95) * G
+        const N = round.shape === 'circle' ? 0 : round.shape
+        const th0 = N === 4 ? -Math.PI / 4 : -Math.PI / 2
+        // Radio del contorno en el ángulo th (círculo o polígono con esquinas en th0).
+        const radius = (th, r) => {
+          if (!N) return r
+          const seg = (2 * Math.PI) / N
+          const rel = ((((th - th0) % seg) + seg) % seg) - seg / 2
+          return r / Math.cos(rel) // r es la distancia al medio de cada lado
+        }
+        const els = round.elements
+        const blocks = N ? N : 1
+        const per = els.length / blocks
+        const bw = els.slice(0, per).reduce((a, e) => a + weight(e), 0)
+        // Centro de cada elemento dentro de su bloque.
+        const centers = []
+        let acc = 0
+        for (let j = 0; j < per; j++) { centers.push(acc + weight(els[j]) / 2); acc += weight(els[j]) }
+        const ci = N ? els.slice(0, per).findIndex((e) => e.corner) : -1
+        const shift = ci >= 0 ? centers[ci] : 0
+        const on = chart.rowIds[i] === active
+        const items = []
+        els.forEach((e, j) => {
+          const b = Math.floor(j / per)
+          const u = (b + (centers[j % per] - shift) / bw) / blocks
+          const th = (N ? th0 : -Math.PI / 2) + 2 * Math.PI * u
+          const r = radius(th, rr)
+          if (e.k === 'ch') {
+            const n = e.n
+            for (let q = 0; q < n; q++) {
+              const t2 = th + ((q - (n - 1) / 2) * 0.32 * G) / Math.max(r, G)
+              const r2 = radius(t2, rr) - G * 0.1
+              items.push(<Symbol key={`${j}-${q}`} k="ch" x={r2 * Math.cos(t2)} y={r2 * Math.sin(t2)} angle={(t2 * 180) / Math.PI + 90} size={G * 0.42} active={on} />)
+            }
+            return
+          }
+          // Grupo: los puntos salen del mismo hueco de la vuelta de abajo y se abren en abanico.
+          const base = r - G * 0.5
+          const bx = base * Math.cos(th)
+          const by = base * Math.sin(th)
+          const len = G * 0.78
+          const k = e.st === 'pad' ? 'tr' : 'dc'
+          for (let q = 0; q < e.n; q++) {
+            const spread = e.n === 1 ? 0 : ((q - (e.n - 1) / 2) * 20 * Math.PI) / 180
+            const dir = th + spread
+            items.push(<Symbol key={`${j}-${q}`} k={k} x={bx + (len / 2) * Math.cos(dir)} y={by + (len / 2) * Math.sin(dir)} angle={(dir * 180) / Math.PI + 90} size={len} active={on} />)
+          }
+        })
+        const guide = N
+          ? Array.from({ length: N }, (_, k) => {
+            const t = th0 + (2 * Math.PI * k) / N
+            const g = (rr - G * 0.5) / Math.cos(Math.PI / N)
+            return `${k ? 'L' : 'M'}${g * Math.cos(t)},${g * Math.sin(t)}`
+          }).join('') + 'Z'
+          : null
+        return (
+          <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row" data-row={chart.rowIds[i]}>
+            {guide ? <path d={guide} className={on ? 'ring on' : 'ring'} /> : <circle r={Math.max(2, rr - G * 0.5)} className={on ? 'ring on' : 'ring'} />}
+            {items}
+          </g>
+        )
+      })}
+      <circle r={G * 0.25} fill="none" stroke="var(--azul)" strokeWidth={1.5} />
+    </Frame>
+  )
+}
+
+const CHARTS = { granny: GrannyChart, radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart, pixel: PixelChart }
 
 export default function Chart({ chart, active, onSelect }) {
   const C = CHARTS[chart?.type]
