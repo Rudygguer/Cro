@@ -82,9 +82,24 @@ export const GLOSSARY = [
     steps: [],
   },
   {
-    abbr: 'pa', name: 'Punto alto', symbol: null,
-    text: 'Un punto más alto que el punto bajo. Se usa en los bloques de C2C.',
+    abbr: 'mpa', name: 'Medio punto alto', symbol: 'hdc',
+    text: 'Un punto entre el punto bajo y el punto alto. Se usa para pasar de puntos bajos a altos sin escalones, por ejemplo en hojas y pétalos.',
+    steps: ['Haz 1 lazada.', 'Mete la aguja en el punto, toma el hilo y sácalo (3 lazos en la aguja).', 'Toma el hilo y pásalo por los 3 lazos a la vez.'],
+  },
+  {
+    abbr: 'pa', name: 'Punto alto', symbol: 'dc',
+    text: 'Un punto más alto que el punto bajo (unas 2 veces y media). Es el de los granny, posavasos y tapetes, y el de los bloques de C2C. Al empezar una vuelta, 3 cadenetas reemplazan al primer pa.',
     steps: ['Haz 1 lazada (pasa el hilo por encima de la aguja).', 'Mete la aguja en el punto, toma el hilo y sácalo (3 lazos en la aguja).', 'Toma el hilo y pásalo por 2 lazos.', 'Toma el hilo otra vez y pásalo por los 2 lazos que quedan.'],
+  },
+  {
+    abbr: 'pad', name: 'Punto alto doble', symbol: 'tr',
+    text: 'Más alto que el punto alto. Se usa en las esquinas de los granny, en los lóbulos del corazón y en las puntas de estrellas y pétalos. Al empezar una vuelta, 4 cadenetas reemplazan al primer pad.',
+    steps: ['Haz 2 lazadas.', 'Mete la aguja en el punto, toma el hilo y sácalo (4 lazos en la aguja).', 'Toma el hilo y pásalo por 2 lazos. Repite 2 veces más hasta que quede 1 lazo.'],
+  },
+  {
+    abbr: 'pdd', name: 'Punto alto triple', symbol: 'dtr',
+    text: 'El más alto de todos: para pétalos grandes, alas de mariposa y para rellenar huecos al cuadrar una figura en un granny.',
+    steps: ['Haz 3 lazadas.', 'Mete la aguja en el punto, toma el hilo y sácalo (5 lazos en la aguja).', 'Toma el hilo y pásalo por 2 lazos. Repite 3 veces más hasta que quede 1 lazo.'],
   },
   {
     abbr: 'tapestry', name: 'Tapestry crochet', symbol: null,

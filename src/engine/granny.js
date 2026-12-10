@@ -2,6 +2,7 @@
 // Cuadrado clásico, triángulo, hexágono, círculo y "círculo en el cuadrado", con mantas de varios cuadros.
 import { perCm, yarnMeters } from './gauge.js'
 import { makeRow, fmt } from './builder.js'
+import { starRounds, flowerRounds, heartRounds, squareAround } from './motifs.js'
 
 /** Altura de una vuelta de pa, en cm (un pa mide unas 2,3 vueltas de pb). */
 const roundHeight = (gauge) => 2.3 / perCm(gauge).row
@@ -60,12 +61,33 @@ const elementsOf = (block, c) => block.flatMap((x) => (x.a === 'S'
  * center: 'clasico' o 'circulo' (círculo en el cuadrado, solo para el cuadrado).
  * colors: 'uno' | 'alterna' | 'cada' | 'centro'.
  */
-export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, center = 'clasico', colors = 'uno', cols = 1, rows = 1 }) {
+export const FIGURE_CENTERS = {
+  estrella: 'Estrella',
+  flor: 'Flor',
+  corazon: 'Corazón',
+}
+
+/** Figura del centro (estrella, flor o corazón) con sus vueltas y sus puntos de apoyo. */
+function figureCenter(center, points, width, gauge) {
+  const d = width * 0.55
+  if (center === 'estrella') return { name: `estrella de ${points} puntas`, ...starRounds(points, d, gauge) }
+  if (center === 'flor') return { name: `flor de ${points} pétalos`, ...flowerRounds(points, d, gauge) }
+  const hpa = 2.3 / perCm(gauge).row
+  const R = Math.max(1, 1 + Math.round((width * 0.5 - 2.4 * hpa) / (2 * hpa)))
+  return { name: 'corazón', ...heartRounds(R, gauge) }
+}
+
+export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, center = 'clasico', points = 5, colors = 'uno', cols = 1, rows = 1 }) {
   const def = GRANNY_SHAPES[shape] || GRANNY_SHAPES.cuadrado
   const N = def.sides
   const c = def.corner
   const inSquare = shape === 'cuadrado' && center === 'circulo'
-  const R = Math.max(inSquare ? 4 : 1, wanted || grannyRounds(width, gauge))
+  const fig = shape === 'cuadrado' && FIGURE_CENTERS[center] ? figureCenter(center, Number(points) || 5, width, gauge) : null
+  const around = fig ? squareAround({ anchors: fig.anchors, gauge, first: fig.rows.length + 1 }) : null
+  const figRounds = fig ? fig.rows.length + 2 : 0
+  const extraFig = fig ? Math.max(0, Math.round((width / 2 - around.half) / (roundHeight(gauge) * 0.9))) : 0
+  const R = fig ? figRounds + extraFig : Math.max(inSquare ? 4 : 1, wanted || grannyRounds(width, gauge))
+  let extraEq = 0
   const list = []
   const chartRounds = []
   let pa = 0
@@ -75,7 +97,7 @@ export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, 
   const colorOf = (r) => {
     if (colors === 'alterna') return (r - 1) % 2
     if (colors === 'cada') return r - 1
-    if (colors === 'centro') return inSquare ? (r <= 3 ? 0 : 1) : (r === 1 ? 0 : 1)
+    if (colors === 'centro') return fig ? (r <= fig.rows.length ? 0 : 1) : inSquare ? (r <= 3 ? 0 : 1) : (r === 1 ? 0 : 1)
     return 0
   }
   const nColors = colors === 'uno' ? 1 : colors === 'cada' ? R : 2
@@ -98,7 +120,23 @@ export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, 
     ? 'Con el color nuevo, empieza en un esp de esquina'
     : 'Haz pd hasta llegar al siguiente esp de esquina')
 
-  if (inSquare) {
+  if (fig) {
+    // La figura, la vuelta de cadenetas que la rodea y la vuelta que la cuadra.
+    const all = [...fig.rows, ...around.rows]
+    const charts = [...fig.rounds, ...around.rounds]
+    all.forEach((row, i) => {
+      const r = list.length + 1
+      const col = colorOf(r)
+      const notes = [...(row.notes || [])]
+      if (nColors > 1 && (r === 1 || col !== colorOf(r - 1))) notes.push(r === 1 ? `Empieza con el color ${col + 1}.` : `Cambia al color ${col + 1}: corta la hebra anterior y une el color nuevo al empezar esta vuelta.`)
+      list.push({ ...row, id: `r${r}`, label: `V${r}`, notes })
+      chartRounds.push(charts[i])
+    })
+    const eqFig = fig.eq + around.eq
+    extraEq += eqFig
+    const share = eqFig / all.length
+    all.forEach((_, i) => { perColor[colorOf(i + 1)] += share })
+  } else if (inSquare) {
     push({
       text: 'En un anillo mágico: cad 3 (cuenta como 1 pa), 11 pa. Cierra con 1 pd en la 3ª cad del inicio (12 pa)',
       long: 'Haz un anillo mágico. Teje 3 cadenetas (cuentan como el primer punto alto) y 11 puntos altos dentro del anillo. Cierra el anillo tirando de la hebra y une con 1 punto deslizado en la tercera cadeneta del inicio. Tendrás 12 puntos altos.',
@@ -137,7 +175,7 @@ export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, 
 
   const first = list.length + 1
   for (let r = first; r <= R; r++) {
-    const s = r - 2 // grupos sueltos en cada lado
+    const s = fig ? around.sideGroups + (r - first) : r - 2 // grupos sueltos en cada lado
     let block
     if (def.round && s > 0) {
       // En el círculo los aumentos se van corriendo para que quede redondo.
@@ -162,16 +200,17 @@ export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, 
     })
   }
 
-  const w = widthOf(R, gauge)
+  const w = fig ? 2 * around.half + 2 * extraFig * roundHeight(gauge) * 0.9 : widthOf(R, gauge)
   const pieces = Math.max(1, cols * rows)
-  const eq = pa * 2.2 + pad * 3 + ch * 0.6
-  const title = inSquare ? 'Círculo en el cuadrado (granny)' : def.name
+  const eq = pa * 2.2 + pad * 3 + ch * 0.6 + extraEq
+  const title = fig ? `Granny square con ${fig.name}` : inSquare ? 'Círculo en el cuadrado (granny)' : def.name
   const what = shape === 'circulo' ? 'de diámetro' : shape === 'cuadrado' ? 'de lado' : 'de ancho'
   const sections = [{
     id: 's1',
     title: pieces > 1 ? `${title} (haz ${pieces})` : 'Instrucciones',
     repeat: pieces > 1 ? pieces : undefined,
     intro: [
+      fig ? `Primero se teje la ${fig.name} del centro; después una vuelta de cadenetas la rodea y la siguiente, con puntos de distinto alto, la vuelve cuadrada. Desde ahí siguen las vueltas granny de siempre.` : '',
       'Se teje desde el centro en vueltas cerradas, sin girar. Los grupos de 3 puntos altos van siempre en los espacios (huecos) de la vuelta anterior, nunca en los puntos.',
       'esp = espacio: el hueco que dejan las cadenetas o el que queda entre dos grupos.',
       nColors > 1 ? `Al cambiar de color, corta la hebra dejando unos 10 cm y empieza el color nuevo directo en un espacio${def.round ? '' : ' de esquina'}; luego esconde las hebras.` : '',

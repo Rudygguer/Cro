@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Symbol } from './Chart.jsx'
+import { Symbol, ST_SYMBOL } from './Chart.jsx'
 import ChartViewer from './ChartViewer.jsx'
 import AssemblyFigure from './AssemblyFigure.jsx'
 import { groupRows } from '../engine/builder.js'
@@ -23,8 +23,34 @@ export function Materials({ pattern, params }) {
   )
 }
 
-export function Legend({ granny = false }) {
-  const items = granny
+const ST_LABEL = {
+  pd: 'pd · punto deslizado',
+  pb: 'pb · punto bajo',
+  mpa: 'mpa · medio punto alto',
+  pa: 'pa · punto alto',
+  pad: 'pad · punto alto doble',
+  pdd: 'pdd · punto alto triple',
+}
+/** Puntos que aparecen en un diagrama de vueltas con grupos (granny, motivos) o de cadeneta (hoja). */
+function stitchesOf(chart) {
+  const used = new Set()
+  if (chart.type === 'chainround') {
+    chart.sideA.forEach((st) => used.add(st))
+    chart.tip.forEach((st) => st !== 'cad2' && used.add(st))
+    used.add('pd')
+  } else {
+    for (const r of chart.rounds) for (const e of r.elements) {
+      if (e.k === 'grp') (e.sts || [e.st]).forEach((st) => used.add(st))
+      if (e.k === 'spike') e.sts.forEach((st) => used.add(st))
+    }
+  }
+  return ['pd', 'pb', 'mpa', 'pa', 'pad', 'pdd'].filter((st) => used.has(st))
+}
+
+export function Legend({ granny = false, chart = null }) {
+  const items = chart
+    ? [...stitchesOf(chart).map((st) => [ST_SYMBOL[st], ST_LABEL[st]]), ['ch', 'cad · cadeneta']]
+    : granny
     ? [['dc', 'pa · punto alto'], ['tr', 'pad · punto alto doble'], ['ch', 'cad · cadeneta']]
     : [
       ['sc', 'pb · punto bajo'],
@@ -62,8 +88,16 @@ export function ChartHelp({ chart }) {
   if (chart.type === 'granny') {
     return (
       <>
-        <p className="hint">Cada anillo es una vuelta, desde el centro. Los puntos altos de un grupo salen todos del mismo hueco; los óvalos son cadenetas (en las esquinas, las que forman el pico).</p>
-        <Legend granny />
+        <p className="hint">Cada anillo es una vuelta, desde el centro. Los puntos que se abren en abanico salen todos del mismo hueco o punto; los óvalos son cadenetas. En las puntas sobre cadeneta, los puntos van al costado de las cadenetas.</p>
+        <Legend chart={chart} />
+      </>
+    )
+  }
+  if (chart.type === 'chainround') {
+    return (
+      <>
+        <p className="hint">La fila de óvalos es la cadeneta de base. Arriba están los puntos del primer lado y abajo los del otro lado: cuanto más alto el símbolo, más alto el punto. La línea punteada es la vuelta de borde.</p>
+        <Legend chart={chart} />
       </>
     )
   }

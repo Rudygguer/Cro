@@ -14,9 +14,10 @@ export function Symbol({ k, x = 0, y = 0, angle = 0, size = 10, active }) {
   else if (k === 'inc') d = `M${-s},${-s}L0,${s}L${s},${-s}`
   else if (k === 'dec') d = `M${-s},${s}L0,${-s}L${s},${s}`
   else if (k === 'sc3') d = `M${-s},${-s}L0,${s}L${s},${-s}M0,${s}L0,${-s}`
-  else if (k === 'dc' || k === 'tr') {
-    // Punto alto: una T con una rayita cruzada (dos rayitas para el punto alto doble).
-    const bars = k === 'tr' ? [-0.05, 0.3] : [0.1]
+  else if (k === 'hdc') d = `M0,${s}L0,${-s}M${-s * 0.45},${-s}L${s * 0.45},${-s}`
+  else if (k === 'dc' || k === 'tr' || k === 'dtr') {
+    // Punto alto: una T con una rayita cruzada (dos para el punto alto doble, tres para el triple).
+    const bars = k === 'dtr' ? [-0.2, 0.1, 0.4] : k === 'tr' ? [-0.05, 0.3] : [0.1]
     d = `M0,${s}L0,${-s}M${-s * 0.45},${-s}L${s * 0.45},${-s}` + bars.map((b) => `M${-s * 0.3},${s * (b + 0.15)}L${s * 0.3},${s * (b - 0.15)}`).join('')
   } else if (k === 'sl') return <circle cx={x} cy={y} r={s * 0.3} fill={stroke} />
   else if (k === 'ch') return <ellipse cx={x} cy={y} rx={s * 0.9} ry={s * 0.5} transform={`rotate(${angle} ${x} ${y})`} fill="none" stroke={stroke} strokeWidth={1.4} />
@@ -392,18 +393,64 @@ function PixelChart({ chart, active, onSelect }) {
 }
 
 /** Granny: grupos de puntos altos en abanico, separados por cadenetas; las esquinas en su sitio. */
+/** Símbolo de cada punto escrito en español y su largo en el diagrama (en unidades de G). */
+export const ST_SYMBOL = { pd: 'sl', pb: 'sc', mpa: 'hdc', pa: 'dc', pad: 'tr', pdd: 'dtr' }
+const ST_LEN = { pd: 0.3, pb: 0.42, mpa: 0.6, pa: 0.78, pad: 0.98, pdd: 1.16 }
+
+// Contornos especiales: cuánto se aleja el borde en cada ángulo (medido desde arriba, en sentido horario).
+const OUTLINES = {
+  heart: [[0, 0.78], [35, 1.0], [60, 1.04], [95, 0.95], [140, 0.98], [180, 1.22]],
+  butterfly: [[0, 0.62], [45, 1.08], [90, 0.72], [135, 0.92], [180, 0.62]],
+}
+function outlineFactor(name, th) {
+  const table = OUTLINES[name]
+  let a = ((((th + Math.PI / 2) * 180) / Math.PI) % 360 + 360) % 360
+  if (a > 180) a = 360 - a // simétrico de izquierda a derecha
+  for (let i = 1; i < table.length; i++) {
+    const [a1, f1] = table[i]
+    const [a0, f0] = table[i - 1]
+    if (a <= a1) return f0 + ((f1 - f0) * (a - a0)) / (a1 - a0)
+  }
+  return table[table.length - 1][1]
+}
+
+/** Alto de una vuelta del diagrama, en unidades de G. */
+function roundStep(round) {
+  let h = 0.55
+  for (const e of round.elements) {
+    if (e.k === 'spike') h = Math.max(h, (e.sts.length + 1) * 0.36 + 0.3)
+    else if (e.k === 'grp') for (const st of e.sts || [e.st]) h = Math.max(h, ST_LEN[st] / 0.78)
+  }
+  return h
+}
+
 function GrannyChart({ chart, active, onSelect }) {
   const G = 28
-  const R = ((chart.rounds.length + 0.9) * G) / (chart.sides === 3 ? 0.5 : chart.sides === 4 ? 0.71 : 0.87)
-  const weight = (e) => (e.k === 'grp' ? (e.n >= 3 ? 1.6 : e.n === 2 ? 1.2 : 0.8) : 0.45 * e.n)
+  const steps = chart.rounds.map(roundStep)
+  const bases = []
+  steps.reduce((acc, st, i) => { bases[i] = acc; return acc + st * G }, 0.45 * G)
+  const lastN = chart.rounds.length ? chart.rounds[chart.rounds.length - 1].shape : 0
+  const outer = bases[bases.length - 1] + steps[steps.length - 1] * G
+  const R = (typeof lastN === 'number' && lastN > 2 ? outer / Math.cos(Math.PI / lastN) : OUTLINES[lastN] ? outer * 1.25 : outer) + G * 0.4
+  const weight = (e) => {
+    if (e.k === 'spike') return 1.1
+    if (e.k === 'ch') return 0.45 * e.n
+    const n = e.sts ? e.sts.length : e.n
+    if (e.sts) return 0.4 * n + 0.4
+    if (e.st === 'pd') return 0.45
+    return n >= 3 ? 1.6 : n === 2 ? 1.2 : 0.8
+  }
   return (
-    <Frame size={[2 * R + 10, 2 * R + 10]} label="Diagrama del granny">
+    <Frame size={[2 * R + 10, 2 * R + 10]} label="Diagrama desde el centro">
       {chart.rounds.map((round, i) => {
-        const rr = (i + 0.95) * G
-        const N = round.shape === 'circle' ? 0 : round.shape
+        const step = steps[i]
+        const rr = bases[i] + 0.5 * step * G
+        const N = typeof round.shape === 'number' ? round.shape : 0
+        const outline = OUTLINES[round.shape] ? round.shape : null
         const th0 = N === 4 ? -Math.PI / 4 : -Math.PI / 2
-        // Radio del contorno en el ángulo th (círculo o polígono con esquinas en th0).
+        // Radio del contorno en el ángulo th (círculo, contorno especial o polígono con esquinas en th0).
         const radius = (th, r) => {
+          if (outline) return r * outlineFactor(outline, th)
           if (!N) return r
           const seg = (2 * Math.PI) / N
           const rel = ((((th - th0) % seg) + seg) % seg) - seg / 2
@@ -421,42 +468,97 @@ function GrannyChart({ chart, active, onSelect }) {
         const shift = ci >= 0 ? centers[ci] : 0
         const on = chart.rowIds[i] === active
         const items = []
+        // En los polígonos, los elementos se reparten a lo largo de cada lado (no por ángulo).
+        const corner = (k) => {
+          const t = th0 + (2 * Math.PI * k) / N
+          const g = rr / Math.cos(Math.PI / N)
+          return [g * Math.cos(t), g * Math.sin(t)]
+        }
         els.forEach((e, j) => {
           const b = Math.floor(j / per)
           const u = (b + (centers[j % per] - shift) / bw) / blocks
-          const th = (N ? th0 : -Math.PI / 2) + 2 * Math.PI * u
-          const r = radius(th, rr)
+          let th = (N ? th0 : -Math.PI / 2) + 2 * Math.PI * u + (round.rot || 0)
+          let r = radius(th, rr)
+          let dirTh = th
+          if (N >= 3) {
+            const f = (centers[j % per] - shift) / bw
+            const k = b + Math.floor(f)
+            const t = f - Math.floor(f)
+            const [x0, y0] = corner(k)
+            const [x1, y1] = corner(k + 1)
+            const x = x0 + (x1 - x0) * t
+            const y = y0 + (y1 - y0) * t
+            th = Math.atan2(y, x)
+            r = Math.hypot(x, y)
+            // Dirección: la del medio del lado, salvo muy cerca de la esquina.
+            const mid = th0 + (2 * Math.PI * (k + 0.5)) / N
+            dirTh = t < 0.06 || t > 0.94 ? th : mid
+          }
           if (e.k === 'ch') {
             const n = e.n
             for (let q = 0; q < n; q++) {
               const t2 = th + ((q - (n - 1) / 2) * 0.32 * G) / Math.max(r, G)
-              const r2 = radius(t2, rr) - G * 0.1
+              const r2 = radius(t2, rr) - G * 0.1 * step
               items.push(<Symbol key={`${j}-${q}`} k="ch" x={r2 * Math.cos(t2)} y={r2 * Math.sin(t2)} angle={(t2 * 180) / Math.PI + 90} size={G * 0.42} active={on} />)
             }
             return
           }
-          // Grupo: los puntos salen del mismo hueco de la vuelta de abajo y se abren en abanico.
-          const base = r - G * 0.5
-          const bx = base * Math.cos(th)
-          const by = base * Math.sin(th)
-          const len = G * 0.78
-          const k = e.st === 'pad' ? 'tr' : 'dc'
-          for (let q = 0; q < e.n; q++) {
-            const spread = e.n === 1 ? 0 : ((q - (e.n - 1) / 2) * 20 * Math.PI) / 180
-            const dir = th + spread
-            items.push(<Symbol key={`${j}-${q}`} k={k} x={bx + (len / 2) * Math.cos(dir)} y={by + (len / 2) * Math.sin(dir)} angle={(dir * 180) / Math.PI + 90} size={len} active={on} />)
+          const bx = r * Math.cos(th) - G * 0.5 * step * Math.cos(dirTh)
+          const by = r * Math.sin(th) - G * 0.5 * step * Math.sin(dirTh)
+          if (e.k === 'spike') {
+            // Punta sobre cadenetas: la cadeneta sale hacia afuera y los puntos van al costado, de bajos (punta) a altos (base).
+            const L = e.sts.length + 1
+            const cw = G * 0.36
+            const px = -Math.sin(th)
+            const py = Math.cos(th)
+            for (let q = 0; q < L; q++) {
+              const d = (q + 0.5) * cw
+              items.push(<Symbol key={`${j}-c${q}`} k="ch" x={bx + d * Math.cos(th)} y={by + d * Math.sin(th)} angle={(th * 180) / Math.PI} size={cw * 1.1} active={on} />)
+            }
+            e.sts.forEach((st, q) => {
+              const d = (L - 1.5 - q) * cw
+              const len = ST_LEN[st] * G * 0.8
+              const cx = bx + d * Math.cos(th) + px * (len / 2 + G * 0.08)
+              const cy = by + d * Math.sin(th) + py * (len / 2 + G * 0.08)
+              items.push(<Symbol key={`${j}-s${q}`} k={ST_SYMBOL[st]} x={cx} y={cy} angle={(th * 180) / Math.PI + 180} size={len} active={on} />)
+            })
+            return
           }
+          if (e.st === 'pd') {
+            items.push(<Symbol key={j} k="sl" x={bx + G * 0.12 * Math.cos(dirTh)} y={by + G * 0.12 * Math.sin(dirTh)} size={G * 0.42} active={on} />)
+            return
+          }
+          // Grupo: los puntos salen del mismo hueco de la vuelta de abajo y se abren en abanico.
+          const sts = e.sts || Array.from({ length: e.n }, () => e.st)
+          const n = sts.length
+          // Los abanicos de un arco (pétalos) arrancan repartidos a lo largo del arco y se abren más.
+          const fan = n > 1 ? Math.min(e.sts ? 24 : 20, (e.sts ? 150 : 110) / (n - 1)) : 0
+          const tx = -Math.sin(dirTh)
+          const ty = Math.cos(dirTh)
+          sts.forEach((st, q) => {
+            const len = ST_LEN[st] * G
+            const off = e.sts ? (q - (n - 1) / 2) * G * 0.16 : 0
+            const spread = ((q - (n - 1) / 2) * fan * Math.PI) / 180
+            const dir = dirTh + spread
+            const x0 = bx + tx * off
+            const y0 = by + ty * off
+            items.push(<Symbol key={`${j}-${q}`} k={ST_SYMBOL[st] || 'dc'} x={x0 + (len / 2) * Math.cos(dir)} y={y0 + (len / 2) * Math.sin(dir)} angle={(dir * 180) / Math.PI + 90} size={len} active={on} />)
+          })
         })
         const guide = N
           ? Array.from({ length: N }, (_, k) => {
             const t = th0 + (2 * Math.PI * k) / N
-            const g = (rr - G * 0.5) / Math.cos(Math.PI / N)
+            const g = (rr - G * 0.5 * step) / Math.cos(Math.PI / N)
             return `${k ? 'L' : 'M'}${g * Math.cos(t)},${g * Math.sin(t)}`
           }).join('') + 'Z'
           : null
         return (
           <g key={i} onClick={() => onSelect?.(chart.rowIds[i])} className="chart-row" data-row={chart.rowIds[i]}>
-            {guide ? <path d={guide} className={on ? 'ring on' : 'ring'} /> : <circle r={Math.max(2, rr - G * 0.5)} className={on ? 'ring on' : 'ring'} />}
+            {guide
+              ? <path d={guide} className={on ? 'ring on' : 'ring'} />
+              : outline
+                ? <path d={Array.from({ length: 73 }, (_, q) => { const t = (q / 72) * 2 * Math.PI; const g = radius(t, rr) - G * 0.5 * step; return `${q ? 'L' : 'M'}${g * Math.cos(t)},${g * Math.sin(t)}` }).join('') + 'Z'} className={on ? 'ring on' : 'ring'} />
+                : <circle r={Math.max(2, rr - G * 0.5 * step)} className={on ? 'ring on' : 'ring'} />}
             {items}
           </g>
         )
@@ -466,7 +568,51 @@ function GrannyChart({ chart, active, onSelect }) {
   )
 }
 
-const CHARTS = { granny: GrannyChart, radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart, pixel: PixelChart }
+/** Hoja o pétalo: puntos a los dos lados de una cadeneta, cada uno con su alto. */
+function ChainRoundChart({ chart, active, onSelect }) {
+  const G = 26
+  const cw = G * 0.5
+  const n = chart.chain
+  const W = (n + 3) * cw
+  const tall = Math.max(...chart.sideA.map((st) => ST_LEN[st])) * G + chart.extra * G * 0.45 + G * 0.6
+  const on0 = chart.rowIds[0] === active
+  const items = []
+  // Cadeneta de base, de izquierda (tallo) a derecha (punta).
+  for (let q = 0; q < n; q++) items.push(<Symbol key={`c${q}`} k="ch" x={(q + 1) * cw} y={0} angle={0} size={cw * 1.05} active={on0} />)
+  chart.sideA.forEach((st, q) => {
+    const len = ST_LEN[st] * G
+    const x = (q + 2) * cw
+    items.push(<Symbol key={`a${q}`} k={ST_SYMBOL[st]} x={x} y={-G * 0.2 - len / 2} angle={0} size={len} active={on0} />)
+    items.push(<Symbol key={`b${q}`} k={ST_SYMBOL[st]} x={x} y={G * 0.2 + len / 2} angle={180} size={len} active={on0} />)
+  })
+  const tx = n * cw
+  const tip = chart.tip.filter((t) => t !== 'cad2')
+  tip.forEach((st, q) => {
+    const a = ((q - (tip.length - 1) / 2) * (tip.length > 2 ? 38 : 70) * Math.PI) / 180
+    const len = ST_LEN[st] * G
+    items.push(<Symbol key={`t${q}`} k={ST_SYMBOL[st]} x={tx + G * 0.15 + (len / 2) * Math.cos(a)} y={(len / 2) * Math.sin(a)} angle={(a * 180) / Math.PI + 90} size={len} active={on0} />)
+  })
+  if (chart.tip.includes('cad2')) items.push(<Symbol key="tc" k="ch" x={tx + G * 0.55} y={0} angle={90} size={G * 0.42} active={on0} />)
+  items.push(<Symbol key="sl" k="sl" x={cw * 0.2} y={0} size={G * 0.42} active={on0} />)
+  // Vueltas de borde: un contorno alrededor.
+  const outlines = Array.from({ length: chart.extra }, (_, e) => {
+    const off = Math.max(...chart.sideA.map((st) => ST_LEN[st])) * G + G * 0.3 + e * G * 0.45
+    const id = chart.rowIds[e + 1]
+    return (
+      <g key={`o${e}`} className="chart-row" data-row={id} onClick={() => onSelect?.(id)}>
+        <path d={`M${0},0 Q${W * 0.45},${-off * 1.15} ${tx + G * 0.6 + e * G * 0.3},0 Q${W * 0.45},${off * 1.15} 0,0 Z`} className={id === active ? 'ring on' : 'ring'} strokeDasharray="4 3" />
+      </g>
+    )
+  })
+  return (
+    <svg viewBox={`${-G} ${-tall} ${W + 2 * G} ${2 * tall}`} className="chart" role="img" aria-label="Diagrama de la hoja">
+      {outlines}
+      <g className="chart-row" data-row={chart.rowIds[0]} onClick={() => onSelect?.(chart.rowIds[0])}>{items}</g>
+    </svg>
+  )
+}
+
+const CHARTS = { chainround: ChainRoundChart, granny: GrannyChart, radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart, pixel: PixelChart }
 
 export default function Chart({ chart, active, onSelect }) {
   const C = CHARTS[chart?.type]

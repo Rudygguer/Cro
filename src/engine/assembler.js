@@ -343,7 +343,7 @@ export function combine(parts, gauge, { lookup, build }) {
   let meters = 0
   for (const part of parts) {
     const shape = lookup(part.shape)
-    const { pattern, error } = build(part.shape, clampParams(shape, part.params), gauge)
+    const { pattern, error } = build(part.shape, clampParams(shape, { ...part.params, pieza: true }), gauge)
     if (error) throw new Error(`${part.title}: ${error}`)
     built[part.id] = pattern
     const count = part.count || 1

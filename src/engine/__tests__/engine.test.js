@@ -167,3 +167,85 @@ describe('granny', () => {
     expect(generate('hexagono', { diameter: 10, sides: 5, estilo: 'granny' }, g).error).toBeTruthy()
   })
 })
+
+import * as motif from '../motifs.js'
+
+describe('puntos de los patrones publicados', () => {
+  const g = gauges[1]
+  it('círculo en pa: 12 en el anillo y +12 por vuelta', () => {
+    const p = motif.solidCircle({ diameter: 12, gauge: g })
+    p.sections[0].rows.forEach((r, i) => expect(r.count).toBe(12 * (i + 1)))
+    expect(p.chart.rounds.length).toBe(p.sections[0].rows.length)
+    p.chart.rounds.forEach((rd, i) => {
+      const n = rd.elements.reduce((a, e) => a + e.n, 0)
+      expect(n).toBe(12 * (i + 1))
+    })
+  })
+  for (const [N, g1, a] of [[3, 3, 3], [4, 3, 2], [5, 2, 1], [6, 2, 1], [8, 2, 1]]) {
+    it(`polígono de ${N} lados en pa`, () => {
+      const p = motif.solidPolygon({ sides: N, apothem: 5, gauge: g })
+      p.sections[0].rows.forEach((r, i) => expect(r.count).toBe(N * (g1 + 2 * a * i)))
+      p.chart.rounds.forEach((rd, i) => {
+        const n = rd.elements.filter((e) => e.k === 'grp').reduce((acc, e) => acc + e.n, 0)
+        expect(n).toBe(N * (g1 + 2 * a * i))
+      })
+    })
+  }
+  it('corazón: la primera vuelta es 3 pad, 4 pa, pad, 4 pa, 3 pad', () => {
+    const p = motif.heartMotif({ width: 3, gauge: g })
+    expect(p.sections[0].rows[0].text).toMatch(/3 pad, 4 pa, 1 pad, 4 pa, 3 pad/)
+    const big = motif.heartMotif({ width: 10, gauge: g })
+    expect(big.sections[0].rows.length).toBeGreaterThan(1)
+  })
+  it('hoja: puntos de bajos a altos y simétricos', () => {
+    const p = motif.chainLeaf({ length: 6, width: 3, gauge: g })
+    const a = p.chart.sideA
+    expect(a[0]).toBe('pb')
+    expect(a).toContain('pad')
+    expect(p.sections[0].rows[0].count).toBe(2 * a.length + 2)
+  })
+  for (const n of [4, 5, 6, 8]) {
+    it(`flor y estrella de ${n}`, () => {
+      const f = motif.loopFlower({ petals: n, diameter: 5, gauge: g })
+      expect(f.sections[0].rows[f.sections[0].rows.length - 1].text).toMatch(/En cada arco: \(1 pb, 1 mpa/)
+      const s = motif.chainStar({ points: n, diameter: 8, gauge: g })
+      expect(s.chart.rounds[s.chart.rounds.length - 1].elements.filter((e) => e.k === 'spike').length).toBe(n)
+    })
+  }
+  for (const center of ['estrella', 'flor', 'corazon']) {
+    for (const points of [4, 5, 6, 8]) {
+      for (const width of [8, 12, 25]) {
+        it(`granny con ${center} (${points}) de ${width} cm`, () => {
+          const { pattern, error } = generate('granny', { forma: 'cuadrado', centro: center, points, width, colores: 'centro' }, g)
+          expect(error).toBeUndefined()
+          const rows = pattern.sections[0].rows
+          expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
+          expect(pattern.chart.rounds.length).toBe(rows.length)
+          const sq = rows.find((r) => /cuadra la figura/.test(r.text))
+          expect(sq).toBeTruthy()
+          expect(sq.text).not.toMatch(/pasa con 1 pd/)
+          // La vuelta que cuadra tiene 4 esquinas y los mismos grupos en cada lado.
+          const sqRound = pattern.chart.rounds[rows.indexOf(sq)]
+          expect(sqRound.shape).toBe(4)
+          expect(sqRound.elements.filter((e) => e.corner).length).toBe(4)
+          expect(sqRound.elements.length % 4).toBe(0)
+          expect(pattern.colors.length).toBe(2)
+        })
+      }
+    }
+  }
+  it('las figuras pueden ir al centro de un granny desde su propia página', () => {
+    for (const id of ['estrella', 'flor', 'corazon-plano']) {
+      const { pattern, error } = generate(id, { estilo: 'granny' }, g)
+      expect(error).toBeUndefined()
+      expect(pattern.title).toMatch(/Granny square con/)
+    }
+  })
+  it('las piezas de amigurumi siguen en punto bajo', () => {
+    const { pattern } = generate('circulo', { diameter: 4, pieza: true }, g)
+    expect(pattern.sections[0].rows[0].text).toMatch(/pb/)
+    expect(pattern.sections[0].rows[0].tokens).toBeTruthy()
+    const { pattern: suelto } = generate('circulo', { diameter: 4 }, g)
+    expect(suelto.sections[0].rows[0].text).toMatch(/pa/)
+  })
+})

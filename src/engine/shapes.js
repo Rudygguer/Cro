@@ -5,7 +5,8 @@ import * as extra from './extra.js'
 import { MODELS, assemble, combine, optionalParts, modelParts, VARIANTS, EXTRAS, SLOT_NAMES } from './assembler.js'
 import { pixelPattern, PIXEL_DEFAULT, colorById } from './pixel.js'
 import { compositeFigure } from './figure.js'
-import { granny, GRANNY_SHAPES } from './granny.js'
+import { granny, GRANNY_SHAPES, FIGURE_CENTERS } from './granny.js'
+import * as motif from './motifs.js'
 import * as more from './moreFlat.js'
 import { describeGauge, yarnMeters, perCm } from './gauge.js'
 
@@ -26,9 +27,17 @@ const ENDS = [
 ]
 
 const STYLE = select('estilo', 'Estilo', 'liso', [
-  { value: 'liso', label: 'Punto bajo (liso y tupido)' },
+  { value: 'liso', label: 'Maciza (punto alto, como un posavasos)' },
   { value: 'granny', label: 'Granny (calado, con grupos de puntos altos)' },
 ], 'El granny se teje con grupos de 3 puntos altos separados por cadenetas.')
+// Figuras que pueden ir solas o al centro de un granny square.
+const FIG_STYLE = select('estilo', 'Cómo la quieres', 'liso', [
+  { value: 'liso', label: 'Sola' },
+  { value: 'granny', label: 'Al centro de un granny square' },
+], 'En el granny, la figura se teje al centro y unas vueltas de puntos altos la vuelven cuadrada.')
+// Las piezas de amigurumi (armador, figuras de varias piezas) se tejen en punto bajo, como en los patrones de amigurumi.
+const PIEZA = { id: 'pieza', type: 'data', default: false }
+const isPieza = (p) => !!p.pieza
 const GRANNY_COLORS = select('colores', 'Colores', 'uno', [
   { value: 'uno', label: 'Un solo color' },
   { value: 'alterna', label: 'Dos colores, alternando cada vuelta' },
@@ -36,7 +45,9 @@ const GRANNY_COLORS = select('colores', 'Colores', 'uno', [
   { value: 'centro', label: 'El centro de un color y el resto de otro' },
 ])
 const isGranny = (p) => p.estilo === 'granny'
-const whenGranny = (def) => ({ ...def, when: isGranny })
+const whenGranny = (def) => ({ ...def, when: (p) => isGranny(p) && !isPieza(p) })
+const asStyle = (def) => ({ ...def, when: (p) => !isPieza(p) })
+const SQUARE_WIDTH = (def) => whenGranny(num('width', 'Ancho del cuadrado', def, { min: 6, max: 80 }))
 
 export const CATEGORIES = [
   { id: 'armador', name: 'Armador de amigurumi', description: 'Elige un muñeco y su tamaño: te damos todas las piezas y cómo armarlo.' },
@@ -49,20 +60,24 @@ export const SHAPES = [
   // ---------- Planas ----------
   {
     id: 'circulo', category: 'planas', name: 'Círculo', icon: 'circle',
-    description: 'Base para cuerpos, mejillas, orejas planas o posavasos.',
-    params: [num('diameter', 'Diámetro', 6), STYLE, whenGranny(GRANNY_COLORS)],
-    build: (p, g) => (isGranny(p) ? granny({ shape: 'circulo', width: p.diameter, colors: p.colores, gauge: g }) : flat.circle({ diameter: p.diameter, gauge: g })),
+    description: 'Posavasos, tapetes y apliques, en punto alto como en los patrones clásicos.',
+    params: [num('diameter', 'Diámetro', 8), asStyle(STYLE), whenGranny(GRANNY_COLORS), PIEZA],
+    build: (p, g) => (isPieza(p) ? flat.circle({ diameter: p.diameter, gauge: g })
+      : isGranny(p) ? granny({ shape: 'circulo', width: p.diameter, colors: p.colores, gauge: g })
+        : motif.solidCircle({ diameter: p.diameter, gauge: g })),
   },
   {
     id: 'hexagono', category: 'planas', name: 'Hexágono y polígonos', icon: 'hexagon',
     description: 'Hexágono, pentágono u octágono. Se unen varios para mantas o pelotas.',
     params: [
       select('sides', 'Lados', 6, [{ value: 5, label: '5 lados (pentágono)' }, { value: 6, label: '6 lados (hexágono)' }, { value: 8, label: '8 lados (octágono)' }]),
-      num('diameter', 'Ancho', 6),
-      STYLE, whenGranny(GRANNY_COLORS),
+      num('diameter', 'Ancho', 8),
+      asStyle(STYLE), whenGranny(GRANNY_COLORS), PIEZA,
     ],
-    validate: (p) => (isGranny(p) && Number(p.sides) !== 6 ? 'En granny está el hexágono (6 lados). Elige 6 lados o el estilo de punto bajo.' : null),
-    build: (p, g) => (isGranny(p) ? granny({ shape: 'hexagono', width: p.diameter, colors: p.colores, gauge: g }) : flat.circle({ diameter: p.diameter, gauge: g, hexagon: true, sides: Number(p.sides) || 6 })),
+    validate: (p) => (isGranny(p) && !isPieza(p) && Number(p.sides) !== 6 ? 'En granny está el hexágono (6 lados). Elige 6 lados o el estilo macizo.' : null),
+    build: (p, g) => (isPieza(p) ? flat.circle({ diameter: p.diameter, gauge: g, hexagon: true, sides: Number(p.sides) || 6 })
+      : isGranny(p) ? granny({ shape: 'hexagono', width: p.diameter, colors: p.colores, gauge: g })
+        : motif.solidPolygon({ sides: Number(p.sides) || 6, apothem: p.diameter / 2, gauge: g })),
   },
   {
     id: 'semicirculo', category: 'planas', name: 'Medio círculo', icon: 'half',
@@ -86,8 +101,10 @@ export const SHAPES = [
   {
     id: 'corazon-plano', category: 'planas', name: 'Corazón plano', icon: 'heart',
     description: 'Aplique para ropa, tarjetas y cojines.',
-    params: [num('width', 'Ancho', 7, { min: 3 })],
-    build: (p, g) => flat.flatHeart({ width: p.width, gauge: g }),
+    params: [{ ...num('width', 'Ancho', 5, { min: 2 }), when: (p) => !isGranny(p) || isPieza(p) }, asStyle(FIG_STYLE), whenGranny(num('width_sq', 'Ancho del cuadrado', 12, { min: 6, max: 80 })), whenGranny(GRANNY_COLORS), PIEZA],
+    build: (p, g) => (isPieza(p) ? flat.flatHeart({ width: p.width, gauge: g })
+      : isGranny(p) ? granny({ shape: 'cuadrado', center: 'corazon', width: p.width_sq, colors: p.colores, gauge: g })
+        : motif.heartMotif({ width: p.width, gauge: g })),
   },
   {
     id: 'ovalo', category: 'planas', name: 'Óvalo', icon: 'oval',
@@ -98,9 +115,11 @@ export const SHAPES = [
   },
   {
     id: 'cuadrado', category: 'planas', name: 'Cuadrado en vueltas', icon: 'square',
-    description: 'Se teje desde el centro. Ideal para cuadritos que luego se unen.',
-    params: [num('size', 'Lado', 6), STYLE, whenGranny(GRANNY_COLORS)],
-    build: (p, g) => (isGranny(p) ? granny({ shape: 'cuadrado', width: p.size, colors: p.colores, gauge: g }) : flat.squareRounds({ size: p.size, gauge: g })),
+    description: 'Se teje desde el centro en punto alto. Ideal para cuadritos que luego se unen.',
+    params: [num('size', 'Lado', 8), asStyle(STYLE), whenGranny(GRANNY_COLORS), PIEZA],
+    build: (p, g) => (isPieza(p) ? flat.squareRounds({ size: p.size, gauge: g })
+      : isGranny(p) ? granny({ shape: 'cuadrado', width: p.size, colors: p.colores, gauge: g })
+        : motif.solidPolygon({ sides: 4, apothem: p.size / 2, gauge: g })),
   },
   {
     id: 'rectangulo', category: 'planas', name: 'Rectángulo o cuadrado en filas', icon: 'rect',
@@ -111,17 +130,22 @@ export const SHAPES = [
   {
     id: 'triangulo', category: 'planas', name: 'Triángulo', icon: 'triangle',
     description: 'Orejas de gato planas, picos, aletas o banderines.',
-    params: [num('base', 'Base', 6), { ...num('height', 'Alto', 5), when: (p) => !isGranny(p) }, STYLE, whenGranny(GRANNY_COLORS)],
-    build: (p, g) => (isGranny(p) ? granny({ shape: 'triangulo', width: p.base, colors: p.colores, gauge: g }) : flat.triangle({ base: p.base, height: p.height, gauge: g })),
+    params: [num('base', 'Lado', 8), { ...num('height', 'Alto', 5), when: isPieza }, asStyle(STYLE), whenGranny(GRANNY_COLORS), PIEZA],
+    build: (p, g) => (isPieza(p) ? flat.triangle({ base: p.base, height: p.height, gauge: g })
+      : isGranny(p) ? granny({ shape: 'triangulo', width: p.base, colors: p.colores, gauge: g })
+        : motif.solidPolygon({ sides: 3, apothem: p.base / (2 * Math.sqrt(3)), gauge: g })),
   },
   {
     id: 'estrella', category: 'planas', name: 'Estrella', icon: 'star',
     description: 'Adornos, apliques y móviles.',
     params: [
-      select('points', 'Puntas', 5, [5, 6, 7, 8].map((n) => ({ value: n, label: `${n} puntas` }))),
-      num('diameter', 'Tamaño (de punta a punta)', 10),
+      select('points', 'Puntas', 5, [4, 5, 6, 7, 8].map((n) => ({ value: n, label: `${n} puntas${n === 4 || n === 8 ? ' (la mejor para granny)' : ''}` }))),
+      { ...num('diameter', 'Tamaño (de punta a punta)', 8), when: (p) => !isGranny(p) || isPieza(p) },
+      asStyle(FIG_STYLE), SQUARE_WIDTH(12), whenGranny(GRANNY_COLORS), PIEZA,
     ],
-    build: (p, g) => flat.star({ points: Number(p.points), diameter: p.diameter, gauge: g }),
+    build: (p, g) => (isPieza(p) ? flat.star({ points: Number(p.points), diameter: p.diameter, gauge: g })
+      : isGranny(p) ? granny({ shape: 'cuadrado', center: 'estrella', points: Number(p.points), width: p.width, colors: p.colores, gauge: g })
+        : motif.chainStar({ points: Number(p.points), diameter: p.diameter, gauge: g })),
   },
 
   {
@@ -129,13 +153,18 @@ export const SHAPES = [
     description: 'El cuadrado calado clásico (o triángulo, hexágono, círculo), en colores por vuelta. Une varios para una manta.',
     params: [
       select('forma', 'Forma', 'cuadrado', Object.entries(GRANNY_SHAPES).map(([value, d]) => ({ value, label: d.name }))),
-      { ...select('centro', 'Centro', 'clasico', [{ value: 'clasico', label: 'Clásico (grupos desde el centro)' }, { value: 'circulo', label: 'Círculo en el cuadrado' }]), when: (p) => p.forma === 'cuadrado' },
+      { ...select('centro', 'Centro', 'clasico', [
+        { value: 'clasico', label: 'Clásico (grupos desde el centro)' },
+        { value: 'circulo', label: 'Círculo en el cuadrado' },
+        ...Object.entries(FIGURE_CENTERS).map(([value, name]) => ({ value, label: `${name} al centro` })),
+      ]), when: (p) => p.forma === 'cuadrado' },
+      { ...select('points', 'Puntas o pétalos', 4, [4, 5, 6, 8].map((n) => ({ value: n, label: `${n}` }))), when: (p) => p.forma === 'cuadrado' && (p.centro === 'estrella' || p.centro === 'flor'), help: 'Con 4 u 8 las puntas coinciden con las esquinas y el cuadrado queda más parejo.' },
       num('width', 'Ancho de cada pieza', 10, { min: 4, max: 80 }),
       GRANNY_COLORS,
       num('cols', 'Piezas a lo ancho', 1, { min: 1, max: 30, step: 1, unit: 'piezas', help: 'Para una manta: cuántos cuadros a lo ancho y a lo alto. Deja 1 × 1 para una sola pieza.' }),
       num('rows', 'Piezas a lo alto', 1, { min: 1, max: 30, step: 1, unit: 'piezas' }),
     ],
-    build: (p, g) => granny({ shape: p.forma, center: p.centro, width: p.width, colors: p.colores, cols: Math.round(p.cols), rows: Math.round(p.rows), gauge: g }),
+    build: (p, g) => granny({ shape: p.forma, center: p.centro, points: Number(p.points), width: p.width, colors: p.colores, cols: Math.round(p.cols), rows: Math.round(p.rows), gauge: g }),
   },
   {
     id: 'nube', category: 'planas', name: 'Nube', icon: 'cloud',
@@ -153,7 +182,7 @@ export const SHAPES = [
     id: 'sol', category: 'planas', name: 'Sol', icon: 'sun',
     description: 'Círculo con rayos tejidos en la misma pieza.',
     params: [num('diameter', 'Tamaño (de punta a punta)', 10, { min: 4 })],
-    build: (p, g) => more.sun({ diameter: p.diameter, gauge: g }),
+    build: (p, g) => motif.chainSun({ diameter: p.diameter, gauge: g }),
   },
   {
     id: 'arcoiris', category: 'planas', name: 'Arcoíris', icon: 'rainbow',
@@ -176,22 +205,9 @@ export const SHAPES = [
   },
   {
     id: 'mariposa', category: 'planas', name: 'Mariposa', icon: 'butterfly',
-    description: 'Cuatro alas y un cuerpito. Aplique para ropa, ganchos y tarjetas.',
-    params: [num('width', 'Ancho (de ala a ala)', 10, { min: 5 })],
-    build: (p, g) => composite(g, {
-      title: 'Mariposa', figure: 'mariposa', flat: true,
-      size: `Medida aproximada: ${p.width} cm de ancho.`,
-      parts: [
-        { id: 'alas', title: 'Alas de arriba', shape: 'ala-mariposa', count: 2, color: 'En el color que más te guste.', params: { width: p.width * 0.45, height: p.width * 0.42 } },
-        { id: 'alitas', title: 'Alas de abajo', shape: 'circulo', count: 2, color: 'En el mismo color o en uno que combine.', params: { diameter: p.width * 0.3 } },
-        { id: 'cuerpo', title: 'Cuerpo', shape: 'ovalo', color: 'En café o negro.', params: { length: p.width * 0.5, width: Math.max(0.8, p.width * 0.1) } },
-      ],
-      assembly: [
-        { text: 'Cose las dos alas grandes a los lados del cuerpo, con el lado angosto pegado al cuerpo y un poco hacia arriba.', parts: ['alas', 'cuerpo'] },
-        { text: 'Cose las dos alas chicas debajo de las grandes, también pegadas al cuerpo.', parts: ['alitas', 'cuerpo'] },
-        { text: 'Antenas: pasa un hilo por la cabeza del cuerpo, deja dos puntas de 2 cm y haz un nudito en cada punta.', parts: ['cuerpo'] },
-      ],
-    }),
+    description: 'Cuatro alas tejidas en un anillo mágico. Aplique para ropa, ganchos y tarjetas.',
+    params: [num('width', 'Ancho (de ala a ala)', 5, { min: 2 })],
+    build: (p, g) => motif.butterfly({ width: p.width, gauge: g }),
   },
   {
     id: 'huella', category: 'planas', name: 'Huella de patita', icon: 'paw',
@@ -214,23 +230,26 @@ export const SHAPES = [
   {
     id: 'hoja', category: 'planas', name: 'Hoja', icon: 'leaf',
     description: 'Hojas para flores, frutas, coronas y plantitas.',
-    params: [num('length', 'Largo', 6), num('width', 'Ancho', 3)],
-    build: (p, g) => flat.leaf({ length: p.length, width: p.width, gauge: g }),
+    params: [num('length', 'Largo', 6), num('width', 'Ancho', 3), PIEZA],
+    build: (p, g) => (isPieza(p) ? flat.leaf({ length: p.length, width: p.width, gauge: g }) : motif.chainLeaf({ length: p.length, width: p.width, gauge: g })),
   },
   {
     id: 'petalo', category: 'planas', name: 'Pétalo', icon: 'petal',
     description: 'Pétalos sueltos para coser y armar flores grandes.',
-    params: [num('length', 'Largo', 4), num('width', 'Ancho', 3)],
-    build: (p, g) => flat.leaf({ length: p.length, width: p.width, gauge: g, kind: 'petalo' }),
+    params: [num('length', 'Largo', 4), num('width', 'Ancho', 3), PIEZA],
+    build: (p, g) => (isPieza(p) ? flat.leaf({ length: p.length, width: p.width, gauge: g, kind: 'petalo' }) : motif.chainLeaf({ length: p.length, width: p.width, gauge: g, kind: 'petalo' })),
   },
   {
     id: 'flor', category: 'planas', name: 'Flor', icon: 'flower',
     description: 'Flor plana de una pieza: centro y pétalos redondeados.',
     params: [
-      select('points', 'Pétalos', 5, [5, 6, 7, 8].map((n) => ({ value: n, label: `${n} pétalos` }))),
-      num('diameter', 'Tamaño', 8),
+      select('points', 'Pétalos', 5, [4, 5, 6, 7, 8].map((n) => ({ value: n, label: `${n} pétalos` }))),
+      { ...num('diameter', 'Tamaño', 5), when: (p) => !isGranny(p) || isPieza(p) },
+      asStyle(FIG_STYLE), SQUARE_WIDTH(12), whenGranny(GRANNY_COLORS), PIEZA,
     ],
-    build: (p, g) => flat.star({ points: Number(p.points), diameter: p.diameter, gauge: g, tip: 'petalo' }),
+    build: (p, g) => (isPieza(p) ? flat.star({ points: Number(p.points), diameter: p.diameter, gauge: g, tip: 'petalo' })
+      : isGranny(p) ? granny({ shape: 'cuadrado', center: 'flor', points: Number(p.points), width: p.width, colors: p.colores, gauge: g })
+        : motif.loopFlower({ petals: Number(p.points), diameter: p.diameter, gauge: g })),
   },
 
   // ---------- 3D ----------
@@ -660,25 +679,25 @@ export const PRESETS = [
   { id: 'cola', name: 'Cola', shape: 'cono', icon: 'cone', params: { diameter: 1.8, height: 4, tip: 'suave', end: 'abierto' }, description: 'Cola gordita que termina en punta.' },
   { id: 'cuerno', name: 'Cuerno', shape: 'cono', icon: 'cone', params: { diameter: 1.5, height: 3, tip: 'aguda', end: 'abierto' }, description: 'Para unicornios, toros y dragones.' },
   { id: 'nariz', name: 'Nariz', shape: 'esfera', icon: 'sphere', params: { diameter: 1.2, head: false }, description: 'Bolita pequeña.' },
-  { id: 'mejilla', name: 'Mejilla', shape: 'circulo', icon: 'circle', params: { diameter: 1.5 }, description: 'Círculo pequeño en rosa.' },
+  { id: 'mejilla', name: 'Mejilla', shape: 'circulo', icon: 'circle', params: { pieza: true, diameter: 1.5 }, description: 'Círculo pequeño en rosa.' },
   { id: 'oreja-conejo', name: 'Oreja de conejo', shape: 'tubo', icon: 'tube', params: { diameter: 1.8, length: 6, start: 'redondeado', end: 'abierto' }, description: 'Larga, sin relleno y aplanada.' },
-  { id: 'oreja-caida', name: 'Oreja caída', shape: 'hoja', icon: 'leaf', params: { length: 4, width: 2.2 }, description: 'Plana, para perritos.' },
+  { id: 'oreja-caida', name: 'Oreja caída', shape: 'hoja', icon: 'leaf', params: { pieza: true, length: 4, width: 2.2 }, description: 'Plana, para perritos.' },
   { id: 'pico', name: 'Pico', shape: 'cono', icon: 'cone', params: { diameter: 1.5, height: 1.2, tip: 'aguda', end: 'abierto' }, description: 'Para pollitos, pingüinos y pájaros.' },
   { id: 'ala', name: 'Ala', shape: 'cupula', icon: 'dome', params: { diameter: 3.5, depth: 1 }, description: 'Ala redondeada que se aplana.' },
-  { id: 'aleta', name: 'Aleta', shape: 'hoja', icon: 'leaf', params: { length: 4, width: 2 }, description: 'Para pingüinos, peces y focas.' },
+  { id: 'aleta', name: 'Aleta', shape: 'hoja', icon: 'leaf', params: { pieza: true, length: 4, width: 2 }, description: 'Para pingüinos, peces y focas.' },
   { id: 'suela', name: 'Suela o pie plano', shape: 'ovalo', icon: 'oval', params: { length: 3, width: 1.8 }, description: 'Para pies que se paran o zapatitos.' },
   { id: 'barriga', name: 'Barriga', shape: 'ovalo', icon: 'oval', params: { length: 5, width: 3.5 }, description: 'Óvalo para coser al frente en otro color.' },
   { id: 'colita', name: 'Colita pompón', shape: 'esfera', icon: 'sphere', params: { diameter: 2, head: false }, description: 'Bolita para conejos y ovejas.' },
   { id: 'melena', name: 'Melena o flequillo', shape: 'cupula', icon: 'dome', params: { diameter: 7, depth: 3 }, description: 'Gorrito que se cose sobre la cabeza como pelo.' },
   { id: 'trompa', name: 'Trompa de elefante', shape: 'tubo', icon: 'trunk', params: { diameter: 1.6, length: 3.5, start: 'plano', end: 'abierto' }, description: 'Tubo con punta plana; se curva al coserla.' },
-  { id: 'oreja-elefante', name: 'Oreja de elefante', shape: 'circulo', icon: 'circle', params: { diameter: 4.5 }, description: 'Círculo grande y plano; haz dos por oreja para que quede firme.' },
+  { id: 'oreja-elefante', name: 'Oreja de elefante', shape: 'circulo', icon: 'circle', params: { pieza: true, diameter: 4.5 }, description: 'Círculo grande y plano; haz dos por oreja para que quede firme.' },
   { id: 'hocico-cerdo', name: 'Hocico de cerdito', shape: 'tubo', icon: 'tube', params: { diameter: 2.4, length: 1, start: 'plano', end: 'abierto' }, description: 'Cilindro cortito con la cara plana.' },
-  { id: 'oreja-cerdo', name: 'Oreja de cerdito', shape: 'triangulo', icon: 'triangle', params: { base: 2, height: 1.8 }, description: 'Triangulito plano que se dobla en la punta.' },
+  { id: 'oreja-cerdo', name: 'Oreja de cerdito', shape: 'triangulo', icon: 'triangle', params: { pieza: true, base: 2, height: 1.8 }, description: 'Triangulito plano que se dobla en la punta.' },
   { id: 'cola-zorro', name: 'Cola de zorro', shape: 'gota', icon: 'drop', params: { width: 3, height: 6 }, description: 'Gota esponjosa; empieza en blanco para la punta.' },
   { id: 'cola-dino', name: 'Cola de dinosaurio', shape: 'cono', icon: 'cone', params: { diameter: 3, height: 5, tip: 'suave', end: 'abierto' }, description: 'Cono grueso que sirve de apoyo.' },
   { id: 'puas', name: 'Púas', shape: 'cono', icon: 'spikes', params: { diameter: 1.2, height: 1.2, tip: 'aguda', end: 'abierto' }, description: 'Conitos para la espalda de dinosaurios y dragones.' },
   { id: 'caparazon', name: 'Caparazón de tortuga', shape: 'cupula', icon: 'shell', params: { diameter: 10, depth: 4 }, description: 'Cúpula grande; se cose sobre un círculo de base.' },
-  { id: 'ala-buho', name: 'Ala de búho', shape: 'hoja', icon: 'leaf', params: { length: 6, width: 2.7 }, description: 'Ala larga y plana para búhos y pájaros.' },
+  { id: 'ala-buho', name: 'Ala de búho', shape: 'hoja', icon: 'leaf', params: { pieza: true, length: 6, width: 2.7 }, description: 'Ala larga y plana para búhos y pájaros.' },
   { id: 'antenas', name: 'Antena', shape: 'tubo', icon: 'antennae', params: { diameter: 1, length: 2.5, start: 'redondeado', end: 'abierto' }, description: 'Tubito fino; mete un limpiapipas para que quede parada.' },
   { id: 'zapatito', name: 'Zapatito', shape: 'tubo', icon: 'shoe', params: { diameter: 2.8, length: 1.5, start: 'plano', end: 'abierto' }, description: 'Para tejer en otro color al inicio de las piernas.' },
   { id: 'gorrito', name: 'Gorrito', shape: 'cono', icon: 'hat', params: { diameter: 5, height: 4.5, tip: 'suave', end: 'abierto' }, description: 'Gorro de punta con pompón.' },
