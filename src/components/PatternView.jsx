@@ -144,10 +144,30 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
     return () => io.disconnect()
   }, [pattern, shared, withChart.length])
 
+  // Llevar una sección al comienzo de la zona visible (debajo del visor si está encima, en el celular).
+  const viewerRef = useRef(null)
+  const scrollToSec = (id) => {
+    const el = document.getElementById(`sec-${id}`)
+    if (!el) return
+    const topH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 64
+    const v = viewerRef.current
+    const stacked = v && getComputedStyle(v.parentElement).display !== 'grid'
+    const offset = topH + (stacked ? v.offsetHeight : 0) + 10
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'smooth' })
+  }
   const pickSec = (id) => {
     setPicked({ id, active })
-    document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollToSec(id)
   }
+  // Tocar una pieza en el muñequito: resaltarla, llevar las instrucciones a ella y mostrar su diagrama.
+  const goPart = (part) => {
+    setSelPart(part)
+    if (!part) return
+    const sec = pattern.sections.find((s) => s.part === part)
+    if (sec && chartFor(pattern, sec)) setPicked({ id: sec.id, active })
+    scrollToSec(part)
+  }
+  const figNav = !!pattern.figure && !showFig
 
   return (
     <div className="pattern">
@@ -157,7 +177,7 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
 
       <div className={`pv-layout${chart ? '' : ' no-chart'}`}>
         {chart && (
-          <aside className={`pv-viewer size-${size}`}>
+          <aside ref={viewerRef} className={`pv-viewer size-${size}${figNav ? ' with-nav' : ''}`}>
             {((!shared && withChart.length > 1) || pattern.figure) && (
               <div className="sec-tabs" role="tablist" aria-label="Diagrama de cada pieza">
                 {pattern.figure && (
@@ -173,10 +193,16 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
             {showFig ? (
               <div className="viewer fig-viewer">
                 <div className="viewer-bar"><span className="viewer-title">Cómo queda armado</span></div>
-                <FigurePanel pattern={pattern} selPart={selPart} onSelectPart={setSelPart} />
+                <FigurePanel pattern={pattern} selPart={selPart} onSelectPart={goPart} />
               </div>
             ) : (
               <>
+                {figNav && (
+                  <div className="fig-nav">
+                    <AssemblyFigure figure={pattern.figure} selected={selPart} onSelect={goPart} />
+                    <p className="hint">Toca una pieza para ir a sus instrucciones y ver su diagrama.</p>
+                  </div>
+                )}
                 <ChartViewer
                   key={shared ? 'all' : viewSec?.id}
                   chart={chart}

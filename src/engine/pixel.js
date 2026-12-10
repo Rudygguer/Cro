@@ -26,23 +26,84 @@ export const YARN_COLORS = [
   { id: 'beige', name: 'beige', hex: '#e8d5b5' },
   { id: 'piel', name: 'color piel', hex: '#f5c9a6' },
 ]
-export const colorById = (id) => YARN_COLORS.find((c) => c.id === id) || YARN_COLORS[0]
+const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+/** Hilo con nombre más parecido a un color cualquiera. */
+export function nearestYarn(hex) {
+  const c = rgbOf(hex)
+  let best = YARN_COLORS[0]
+  let bd = Infinity
+  for (const y of YARN_COLORS) {
+    const d = dist(c, rgbOf(y.hex))
+    if (d < bd) { bd = d; best = y }
+  }
+  return best
+}
+/** Un color puede ser un hilo de la lista ('azul') o un color de una imagen ('#1a2b3c'). */
+export const colorById = (id) => {
+  if (typeof id === 'string' && id[0] === '#') return { id, hex: id, name: nearestYarn(id).name, custom: true }
+  return YARN_COLORS.find((c) => c.id === id) || YARN_COLORS[0]
+}
+/** Nombres sin repetir: si dos colores se parecen al mismo hilo, "azul 1" y "azul 2". */
+export function colorNames(colors) {
+  const base = colors.map((id) => colorById(id).name)
+  const seen = {}
+  const total = {}
+  for (const n of base) total[n] = (total[n] || 0) + 1
+  return base.map((n) => (total[n] > 1 ? `${n} ${(seen[n] = (seen[n] || 0) + 1)}` : n))
+}
 
 export const TECHNIQUES = {
   tapestry: { name: 'Tapestry (filas de punto bajo)', short: 'Tapestry' },
   c2c: { name: 'C2C (esquina a esquina)', short: 'C2C' },
 }
 
-export const MAX_SIDE = 120
-export const MAX_COLORS = 10
+export const MAX_SIDE = 2000
+export const MAX_COLORS = 24
 
-// Las celdas se guardan como texto: un carácter por cuadrito (0-9, a-z = número de color).
-export const encodeCells = (arr) => arr.map((v) => v.toString(36)).join('')
-export const decodeCells = (str, n) => {
+// Las celdas se guardan como texto. Formato simple: un carácter por cuadrito (0-9, a-z).
+// Formato comprimido (empieza con "~"): tramos "color:largo" en base 36, separados por comas.
+export function encodeCells(arr) {
+  const runs = []
+  for (let i = 0; i < arr.length;) {
+    let j = i + 1
+    while (j < arr.length && arr[j] === arr[i]) j++
+    runs.push(`${arr[i].toString(36)}:${(j - i).toString(36)}`)
+    i = j
+  }
+  const rle = '~' + runs.join(',')
+  return rle.length < arr.length ? rle : Array.from(arr, (v) => v.toString(36)).join('')
+}
+export function decodeCells(str, n) {
   const out = new Array(n).fill(0)
-  for (let i = 0; i < Math.min(n, str.length); i++) out[i] = parseInt(str[i], 36) || 0
+  if (str && str[0] === '~') {
+    let i = 0
+    for (const part of str.slice(1).split(',')) {
+      const [v, len] = part.split(':').map((x) => parseInt(x, 36))
+      for (let k = 0; k < len && i < n; k++) out[i++] = v || 0
+    }
+    return out
+  }
+  for (let i = 0; i < Math.min(n, (str || '').length); i++) out[i] = parseInt(str[i], 36) || 0
   return out
 }
+
+/** Cuadritos [x, y] de la fila o diagonal i, en el orden en que se tejen. */
+export function rowCellsOf(chart, i) {
+  const { w, h } = chart
+  if (chart.technique !== 'c2c') {
+    const y = h - 1 - i
+    const rtl = i % 2 === 0
+    return Array.from({ length: w }, (_, k) => [rtl ? w - 1 - k : k, y])
+  }
+  const list = []
+  for (let x = Math.max(0, w - 1 - i); x <= w - 1; x++) {
+    const y = h - 1 - (i - (w - 1 - x))
+    if (y >= 0 && y < h) list.push([x, y])
+  }
+  return i % 2 === 0 ? list : list.reverse()
+}
+/** Fila o diagonal a la que pertenece un cuadrito. */
+export const rowOfCell = (chart, x, y) => (chart.technique !== 'c2c' ? chart.h - 1 - y : (chart.w - 1 - x) + (chart.h - 1 - y))
 
 /** Dibujos de ejemplo (# = color 1, + = color 2, . = fondo). */
 export const EXAMPLES = {
@@ -149,14 +210,13 @@ export function pixelPattern({ w, h, cells, colors, technique = 'tapestry', name
   if (!(w >= 2 && h >= 2 && w <= MAX_SIDE && h <= MAX_SIDE)) throw new Error(`el dibujo tiene que medir entre 2 y ${MAX_SIDE} cuadritos por lado`)
   const grid = decodeCells(cells || '', w * h).map((v) => (v < colors.length ? v : 0))
   const at = (x, y) => grid[y * w + x]
-  const names = colors.map((id) => colorById(id).name)
+  const names = colorNames(colors)
   const { st, row } = perCm(gauge)
   const c2c = technique === 'c2c'
   const used = new Map()
   for (const v of grid) used.set(v, (used.get(v) || 0) + 1)
 
   const rows = []
-  const rowCells = [] // cuadritos [x, y] de cada fila/diagonal, en el orden en que se tejen
   let sizeText
   const carry = new Map() // en tapestry, los colores se llevan escondidos a lo largo de la fila
 
@@ -183,7 +243,6 @@ export function pixelPattern({ w, h, cells, colors, technique = 'tapestry', name
           + (one ? '' : 'Lleva los otros colores escondidos dentro de los puntos. ')
           + `Tendrás ${w} puntos.`,
       }))
-      rowCells.push(order.map((x) => [x, y]))
     }
     sizeText = `Medida aproximada: ${fmt(w / st)} cm de ancho × ${fmt(h / row)} cm de alto (${w} × ${h} puntos).`
   } else {
@@ -220,7 +279,6 @@ export function pixelPattern({ w, h, cells, colors, technique = 'tapestry', name
           ? `Haz 6 cadenetas en ${names[vals[0]]} y teje 1 punto alto en la 4ª cadeneta desde la aguja y 1 punto alto en cada una de las 2 siguientes. Es el primer bloque.`
           : `Esta diagonal tiene ${n} bloques (${how}). Teje ${runLong(rs, names, ['bloque', 'bloques'])}. Cada bloque son 3 cad y 3 puntos altos en el espacio de cadenetas del bloque de la diagonal anterior. ${how.includes('aumenta') ? 'Para aumentar, empieza la diagonal con 6 cad y haz el primer bloque en ellas. ' : ''}${how.includes('disminuye') ? 'Para disminuir al empezar, haz pd por los 3 puntos del bloque del borde hasta su espacio de cadenetas; para disminuir al terminar, no hagas bloque en el último espacio y gira.' : ''}`.trim(),
       }))
-      rowCells.push(order)
     }
     const block = 3.6 / st
     sizeText = `Medida aproximada: ${fmt(w * block)} cm de ancho × ${fmt(h * block)} cm de alto (${w} × ${h} bloques).`
@@ -251,7 +309,7 @@ export function pixelPattern({ w, h, cells, colors, technique = 'tapestry', name
         ? 'Final: corta las hebras y escóndelas. Si quieres un borde parejo, teje una vuelta de pb alrededor de todo.'
         : 'Final: corta las hebras y escóndelas. Un borde de 1 o 2 vueltas de pb alrededor lo deja más bonito.',
     }],
-    chart: { type: 'pixel', w, h, cells: grid, colors: colors.map((id) => colorById(id).hex), technique: c2c ? 'c2c' : 'tapestry', rowIds: rows.map((r) => r.id), rowCells },
+    chart: { type: 'pixel', w, h, cells: grid, colors: colors.map((id) => colorById(id).hex), technique: c2c ? 'c2c' : 'tapestry', rowIds: rows.map((r) => r.id) },
     colors: colorList,
     size: sizeText,
     meters,

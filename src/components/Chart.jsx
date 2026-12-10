@@ -1,5 +1,6 @@
 // Diagramas de símbolos en SVG.
 import { PRODUCES } from '../engine/notation.js'
+import { rowCellsOf, rowOfCell } from '../engine/pixel.js'
 
 const GAP = 16
 
@@ -277,42 +278,51 @@ function ProfileChart({ chart, active, onSelect }) {
 }
 
 export const TILE = 20
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+/** Nombre de columna del tablero: A, B, … Z, AA, AB… */
+const colName = (i) => (i < 26 ? String.fromCharCode(65 + i) : colName(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26)))
 /** ¿El dibujo es grande y conviene dividirlo en cuadros como un tablero? */
 export const isBig = (chart) => chart?.type === 'pixel' && (chart.w > 30 || chart.h > 30)
 /** Nombre del cuadro del tablero (A1 = abajo a la izquierda) donde empieza una fila o diagonal. */
 export function tileOf(chart, rowId) {
   const i = chart.rowIds.indexOf(rowId)
   if (i < 0) return null
-  const [x, y] = chart.rowCells[i][0]
-  return `${LETTERS[Math.floor(x / TILE)] || '?'}${Math.floor((chart.h - 1 - y) / TILE) + 1}`
+  const [x, y] = rowCellsOf(chart, i)[0]
+  return `${colName(Math.floor(x / TILE))}${Math.floor((chart.h - 1 - y) / TILE) + 1}`
+}
+
+// La imagen del dibujo se arma una sola vez por gráfico (sirve también para el mapa chiquito).
+const imageCache = new WeakMap()
+function chartImage(chart) {
+  let url = imageCache.get(chart.cells)
+  if (url) return url
+  const { w, h, cells, colors } = chart
+  const cv = document.createElement('canvas')
+  cv.width = w
+  cv.height = h
+  const ctx = cv.getContext('2d')
+  const img = ctx.createImageData(w, h)
+  const rgb = colors.map((hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)))
+  for (let i = 0; i < w * h; i++) {
+    const c = rgb[cells[i]] || [255, 255, 255]
+    img.data[4 * i] = c[0]; img.data[4 * i + 1] = c[1]; img.data[4 * i + 2] = c[2]; img.data[4 * i + 3] = 255
+  }
+  ctx.putImageData(img, 0, 0)
+  url = cv.toDataURL()
+  imageCache.set(chart.cells, url)
+  return url
 }
 
 /** Dibujo en cuadrícula: cada cuadrito es un punto (tapestry) o un bloque (C2C). */
 function PixelChart({ chart, active, onSelect }) {
-  const { w, h, cells, colors, rowIds, rowCells } = chart
+  const { w, h, rowIds } = chart
   const c = 16
   const big = isBig(chart)
   const pad = big ? 34 : 30
   const W = w * c + 2 * pad
   const H = h * c + 2 * pad
-  const rowOf = rowIndex(chart)
   const ai = rowIds.indexOf(active)
-  const step = h > 40 ? 5 : 1
-  // Rectángulos por tramos del mismo color, para no dibujar miles de cuadritos.
-  const rects = []
-  for (let y = 0; y < h; y++) {
-    let x0 = 0
-    for (let x = 1; x <= w; x++) {
-      if (x === w || cells[y * w + x] !== cells[y * w + x0]) {
-        rects.push(<rect key={`${y}-${x0}`} x={x0 * c} y={y * c} width={(x - x0) * c} height={c} fill={colors[cells[y * w + x0]]} />)
-        x0 = x
-      }
-    }
-  }
-  const lines = []
-  for (let x = 0; x <= w; x++) lines.push(`M${x * c},0V${h * c}`)
-  for (let y = 0; y <= h; y++) lines.push(`M0,${y * c}H${w * c}`)
+  const step = h > 400 ? 20 : h > 40 ? 5 : 1
+  const gridId = `g${w}x${h}`
   const tiles = []
   const tileLabels = []
   if (big) {
@@ -320,8 +330,8 @@ function PixelChart({ chart, active, onSelect }) {
     for (let y = TILE; y < h; y += TILE) tiles.push(`M0,${(h - y) * c}H${w * c}`)
     for (let tx = 0; tx * TILE < w; tx++) {
       const cx = (tx * TILE + Math.min(TILE, w - tx * TILE) / 2) * c
-      tileLabels.push(<text key={`c${tx}`} x={cx} y={-12} textAnchor="middle" className="tile-label">{LETTERS[tx]}</text>)
-      tileLabels.push(<text key={`d${tx}`} x={cx} y={h * c + 26} textAnchor="middle" className="tile-label">{LETTERS[tx]}</text>)
+      tileLabels.push(<text key={`c${tx}`} x={cx} y={-12} textAnchor="middle" className="tile-label">{colName(tx)}</text>)
+      tileLabels.push(<text key={`d${tx}`} x={cx} y={h * c + 26} textAnchor="middle" className="tile-label">{colName(tx)}</text>)
     }
     for (let ty = 0; ty * TILE < h; ty++) {
       const cy = (h - ty * TILE - Math.min(TILE, h - ty * TILE) / 2) * c
@@ -336,22 +346,33 @@ function PixelChart({ chart, active, onSelect }) {
     const p = pt.matrixTransform(e.currentTarget.getScreenCTM().inverse())
     const x = Math.floor(p.x / c)
     const y = Math.floor(p.y / c)
-    if (x >= 0 && y >= 0 && x < w && y < h) onSelect?.(rowIds[rowOf[y * w + x]])
+    if (x >= 0 && y >= 0 && x < w && y < h) onSelect?.(rowIds[rowOfCell(chart, x, y)])
+  }
+  let highlight = null
+  if (ai >= 0) {
+    const cells = rowCellsOf(chart, ai)
+    const [fx, fy] = cells[0]
+    highlight = (
+      <g data-row={active}>
+        {chart.technique === 'c2c'
+          ? cells.map(([x, y]) => <rect key={`${x}-${y}`} x={x * c + 1.5} y={y * c + 1.5} width={c - 3} height={c - 3} fill="none" stroke="var(--vino)" strokeWidth={3} />)
+          : <rect x={1.5} y={cells[0][1] * c + 1.5} width={w * c - 3} height={c - 3} fill="none" stroke="var(--vino)" strokeWidth={3} />}
+        <rect x={fx * c + 1.5} y={fy * c + 1.5} width={c - 3} height={c - 3} fill="rgba(123,30,60,.35)" stroke="var(--vino)" strokeWidth={3} />
+      </g>
+    )
   }
   return (
     <svg className="chart pixel-chart" viewBox={`${-pad} ${-pad} ${W} ${H}`} role="img" aria-label="Gráfico del dibujo">
+      <defs>
+        <pattern id={gridId} width={c} height={c} patternUnits="userSpaceOnUse">
+          <path d={`M${c},0V${c}H0`} fill="none" stroke="rgba(0,0,0,.2)" strokeWidth={0.8} />
+        </pattern>
+      </defs>
       <g onClick={pick} style={{ cursor: 'pointer' }}>
-        <rect x={0} y={0} width={w * c} height={h * c} fill="#fff" />
-        {rects}
-        <path d={lines.join('')} stroke="rgba(0,0,0,.18)" strokeWidth={1} fill="none" />
+        <image href={chartImage(chart)} x={0} y={0} width={w * c} height={h * c} preserveAspectRatio="none" style={{ imageRendering: 'pixelated' }} />
+        <rect x={0} y={0} width={w * c} height={h * c} fill={`url(#${gridId})`} />
         {big && <path d={tiles.join('')} stroke="var(--azul)" strokeWidth={2.5} fill="none" />}
-        {ai >= 0 && (
-          <g data-row={active}>
-            {rowCells[ai].map(([x, y], k) => (
-              <rect key={`${x}-${y}`} x={x * c + 1.5} y={y * c + 1.5} width={c - 3} height={c - 3} fill={k === 0 ? 'rgba(123,30,60,.25)' : 'none'} stroke="var(--vino)" strokeWidth={3} />
-            ))}
-          </g>
-        )}
+        {highlight}
       </g>
       {tileLabels}
       {chart.technique === 'tapestry' && Array.from({ length: h }, (_, i) => i).filter((i) => i === 0 || (i + 1) % step === 0 || i === ai).map((i) => (
@@ -360,13 +381,6 @@ function PixelChart({ chart, active, onSelect }) {
       {chart.technique === 'c2c' && <text x={w * c} y={h * c + (big ? 14 : 18)} textAnchor="end" className="chart-label">empieza aquí ↑</text>}
     </svg>
   )
-}
-
-/** Para cada cuadrito, el número de fila o diagonal a la que pertenece. */
-function rowIndex(chart) {
-  const out = new Array(chart.w * chart.h).fill(0)
-  chart.rowCells.forEach((list, i) => list.forEach(([x, y]) => { out[y * chart.w + x] = i }))
-  return out
 }
 
 const CHARTS = { radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart, pixel: PixelChart }
