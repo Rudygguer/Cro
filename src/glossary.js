@@ -102,6 +102,31 @@ export const GLOSSARY = [
     steps: ['Haz 3 lazadas.', 'Mete la aguja en el punto, toma el hilo y sácalo (5 lazos en la aguja).', 'Toma el hilo y pásalo por 2 lazos. Repite 3 veces más hasta que quede 1 lazo.'],
   },
   {
+    abbr: 'punto piña', name: 'Punto piña (puff)', symbol: 'puff',
+    text: 'Un punto abultado y suave, hecho con varias lazadas largas en el mismo punto. Se usa en bordes y mantas.',
+    steps: ['Haz 1 lazada, mete la aguja en el punto y saca una lazada larga (hasta la altura de un pa).', 'Repite 2 veces más en el mismo punto: quedan 7 lazos en la aguja.', 'Toma el hilo y pásalo por todos los lazos a la vez.', 'Haz 1 cadeneta para cerrar el punto.'],
+  },
+  {
+    abbr: 'garbanzo', name: 'Punto garbanzo (popcorn)', symbol: 'popcorn',
+    text: 'Una bolita en relieve hecha con 5 puntos altos que se cierran juntos.',
+    steps: ['Teje 5 pa en el mismo punto.', 'Saca la aguja del lazo y métela en el primer pa de los 5.', 'Vuelve a tomar el lazo que soltaste y pásalo por el primer pa: los 5 puntos se juntan en una bolita.', 'Haz 1 cadeneta para cerrarla.'],
+  },
+  {
+    abbr: 'conchita', name: 'Conchita (concha)', symbol: null,
+    text: 'Un abanico de puntos altos (normalmente 5) en el mismo punto, con puntos saltados a los lados. Es el borde clásico de mantas y posavasos.',
+    steps: ['Salta 1 punto.', 'Teje 5 pa en el siguiente punto: se abren en abanico.', 'Salta 1 punto y haz 1 pb en el siguiente para sujetar la conchita.'],
+  },
+  {
+    abbr: 'picot', name: 'Piquito (picot)', symbol: null,
+    text: 'Un piquito de cadenetas que se usa en bordes delicados.',
+    steps: ['Teje 3 cadenetas.', 'Haz 1 punto deslizado en la primera de esas cadenetas: se forma un piquito.'],
+  },
+  {
+    abbr: 'cangrejo', name: 'Punto cangrejo', symbol: 'crab',
+    text: 'Un punto bajo tejido hacia atrás (de izquierda a derecha). Forma un cordón retorcido muy lindo para terminar bordes.',
+    steps: ['Teje una vuelta de pb y no gires.', 'Mete la aguja en el punto de la derecha (al revés de lo normal), toma el hilo y sácalo.', 'Toma el hilo y pásalo por los 2 lazos.', 'Sigue así, avanzando hacia la derecha.'],
+  },
+  {
     abbr: 'tapestry', name: 'Tapestry crochet', symbol: null,
     text: 'Técnica para tejer dibujos con varios colores en punto bajo. Los colores que no usas viajan escondidos dentro de los puntos, así no quedan hebras sueltas por detrás.',
     steps: ['Teje con un color y apoya los otros hilos encima de los puntos de la fila de abajo.', 'Mete la aguja por debajo de esos hilos al tejer cada punto, para que queden encerrados.', 'Para cambiar de color, en el último punto del color viejo haz la última lazada con el color nuevo.'],

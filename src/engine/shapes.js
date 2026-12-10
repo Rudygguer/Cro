@@ -5,8 +5,9 @@ import * as extra from './extra.js'
 import { MODELS, assemble, combine, optionalParts, modelParts, VARIANTS, EXTRAS, SLOT_NAMES } from './assembler.js'
 import { pixelPattern, PIXEL_DEFAULT, colorById } from './pixel.js'
 import { compositeFigure } from './figure.js'
-import { granny, GRANNY_SHAPES, FIGURE_CENTERS } from './granny.js'
+import { granny, GRANNY_SHAPES, FIGURE_CENTERS, JOINS } from './granny.js'
 import * as motif from './motifs.js'
+import * as motif2 from './motifs2.js'
 import * as more from './moreFlat.js'
 import { describeGauge, yarnMeters, perCm } from './gauge.js'
 
@@ -47,6 +48,7 @@ const GRANNY_COLORS = select('colores', 'Colores', 'uno', [
 const isGranny = (p) => p.estilo === 'granny'
 const whenGranny = (def) => ({ ...def, when: (p) => isGranny(p) && !isPieza(p) })
 const asStyle = (def) => ({ ...def, when: (p) => !isPieza(p) })
+const BORDER = { ...select('borde', 'Borde decorativo', 'ninguno', motif2.BORDER_OPTIONS, 'Una última vuelta con textura alrededor de la pieza.'), when: (p) => !isGranny(p) && !isPieza(p) }
 const SQUARE_WIDTH = (def) => whenGranny(num('width', 'Ancho del cuadrado', def, { min: 6, max: 80 }))
 
 export const CATEGORIES = [
@@ -61,10 +63,10 @@ export const SHAPES = [
   {
     id: 'circulo', category: 'planas', name: 'Círculo', icon: 'circle',
     description: 'Posavasos, tapetes y apliques, en punto alto como en los patrones clásicos.',
-    params: [num('diameter', 'Diámetro', 8), asStyle(STYLE), whenGranny(GRANNY_COLORS), PIEZA],
+    params: [num('diameter', 'Diámetro', 8), asStyle(STYLE), whenGranny(GRANNY_COLORS), BORDER, PIEZA],
     build: (p, g) => (isPieza(p) ? flat.circle({ diameter: p.diameter, gauge: g })
       : isGranny(p) ? granny({ shape: 'circulo', width: p.diameter, colors: p.colores, gauge: g })
-        : motif.solidCircle({ diameter: p.diameter, gauge: g })),
+        : motif2.withBorder(motif.solidCircle({ diameter: p.diameter, gauge: g }), p.borde, g)),
   },
   {
     id: 'hexagono', category: 'planas', name: 'Hexágono y polígonos', icon: 'hexagon',
@@ -72,25 +74,25 @@ export const SHAPES = [
     params: [
       select('sides', 'Lados', 6, [{ value: 5, label: '5 lados (pentágono)' }, { value: 6, label: '6 lados (hexágono)' }, { value: 8, label: '8 lados (octágono)' }]),
       num('diameter', 'Ancho', 8),
-      asStyle(STYLE), whenGranny(GRANNY_COLORS), PIEZA,
+      asStyle(STYLE), whenGranny(GRANNY_COLORS), BORDER, PIEZA,
     ],
     validate: (p) => (isGranny(p) && !isPieza(p) && Number(p.sides) !== 6 ? 'En granny está el hexágono (6 lados). Elige 6 lados o el estilo macizo.' : null),
     build: (p, g) => (isPieza(p) ? flat.circle({ diameter: p.diameter, gauge: g, hexagon: true, sides: Number(p.sides) || 6 })
       : isGranny(p) ? granny({ shape: 'hexagono', width: p.diameter, colors: p.colores, gauge: g })
-        : motif.solidPolygon({ sides: Number(p.sides) || 6, apothem: p.diameter / 2, gauge: g })),
+        : motif2.withBorder(motif.solidPolygon({ sides: Number(p.sides) || 6, apothem: p.diameter / 2, gauge: g }), p.borde, g, { sides: Number(p.sides) || 6 })),
   },
   {
     id: 'semicirculo', category: 'planas', name: 'Medio círculo', icon: 'half',
     description: 'Arcoíris, abanicos, orejas planas y caparazones.',
     params: [num('diameter', 'Ancho', 8)],
-    build: (p, g) => flat.semicircle({ diameter: p.diameter, gauge: g }),
+    build: (p, g) => motif2.semicirclePa({ diameter: p.diameter, gauge: g }),
   },
   {
     id: 'aro', category: 'planas', name: 'Aro plano', icon: 'ring',
     description: 'Un anillo con agujero: marcos, coronas, ruedas y portavasos calados.',
     params: [num('diameter', 'Diámetro total', 8, { min: 2 }), num('hole', 'Agujero del medio', 3, { min: 0.5 })],
     validate: (p) => (p.hole >= p.diameter - 0.5 ? 'El agujero tiene que ser más chico que el diámetro total.' : null),
-    build: (p, g) => flat.flatRing({ diameter: p.diameter, hole: p.hole, gauge: g }),
+    build: (p, g) => motif2.ringPa({ diameter: p.diameter, hole: p.hole, gauge: g }),
   },
   {
     id: 'rombo', category: 'planas', name: 'Rombo', icon: 'diamond',
@@ -116,10 +118,10 @@ export const SHAPES = [
   {
     id: 'cuadrado', category: 'planas', name: 'Cuadrado en vueltas', icon: 'square',
     description: 'Se teje desde el centro en punto alto. Ideal para cuadritos que luego se unen.',
-    params: [num('size', 'Lado', 8), asStyle(STYLE), whenGranny(GRANNY_COLORS), PIEZA],
+    params: [num('size', 'Lado', 8), asStyle(STYLE), whenGranny(GRANNY_COLORS), BORDER, PIEZA],
     build: (p, g) => (isPieza(p) ? flat.squareRounds({ size: p.size, gauge: g })
       : isGranny(p) ? granny({ shape: 'cuadrado', width: p.size, colors: p.colores, gauge: g })
-        : motif.solidPolygon({ sides: 4, apothem: p.size / 2, gauge: g })),
+        : motif2.withBorder(motif.solidPolygon({ sides: 4, apothem: p.size / 2, gauge: g }), p.borde, g, { sides: 4 })),
   },
   {
     id: 'rectangulo', category: 'planas', name: 'Rectángulo o cuadrado en filas', icon: 'rect',
@@ -130,10 +132,10 @@ export const SHAPES = [
   {
     id: 'triangulo', category: 'planas', name: 'Triángulo', icon: 'triangle',
     description: 'Orejas de gato planas, picos, aletas o banderines.',
-    params: [num('base', 'Lado', 8), { ...num('height', 'Alto', 5), when: isPieza }, asStyle(STYLE), whenGranny(GRANNY_COLORS), PIEZA],
+    params: [num('base', 'Lado', 8), { ...num('height', 'Alto', 5), when: isPieza }, asStyle(STYLE), whenGranny(GRANNY_COLORS), BORDER, PIEZA],
     build: (p, g) => (isPieza(p) ? flat.triangle({ base: p.base, height: p.height, gauge: g })
       : isGranny(p) ? granny({ shape: 'triangulo', width: p.base, colors: p.colores, gauge: g })
-        : motif.solidPolygon({ sides: 3, apothem: p.base / (2 * Math.sqrt(3)), gauge: g })),
+        : motif2.withBorder(motif.solidPolygon({ sides: 3, apothem: p.base / (2 * Math.sqrt(3)), gauge: g }), p.borde, g, { sides: 3 })),
   },
   {
     id: 'estrella', category: 'planas', name: 'Estrella', icon: 'star',
@@ -163,8 +165,10 @@ export const SHAPES = [
       GRANNY_COLORS,
       num('cols', 'Piezas a lo ancho', 1, { min: 1, max: 30, step: 1, unit: 'piezas', help: 'Para una manta: cuántos cuadros a lo ancho y a lo alto. Deja 1 × 1 para una sola pieza.' }),
       num('rows', 'Piezas a lo alto', 1, { min: 1, max: 30, step: 1, unit: 'piezas' }),
+      { ...select('union', 'Cómo unir los cuadros', 'cosido', Object.entries(JOINS).map(([value, label]) => ({ value, label }))), when: (p) => Math.round(p.cols) * Math.round(p.rows) > 1 },
+      select('borde', 'Borde final', 'ninguno', motif2.BORDER_OPTIONS, 'Una vuelta con textura alrededor de la pieza o de toda la manta.'),
     ],
-    build: (p, g) => granny({ shape: p.forma, center: p.centro, points: Number(p.points), width: p.width, colors: p.colores, cols: Math.round(p.cols), rows: Math.round(p.rows), gauge: g }),
+    build: (p, g) => granny({ shape: p.forma, center: p.centro, points: Number(p.points), join: p.union, border: p.borde, width: p.width, colors: p.colores, cols: Math.round(p.cols), rows: Math.round(p.rows), gauge: g }),
   },
   {
     id: 'nube', category: 'planas', name: 'Nube', icon: 'cloud',
@@ -176,7 +180,7 @@ export const SHAPES = [
     id: 'luna', category: 'planas', name: 'Luna', icon: 'moon',
     description: 'Luna creciente. Para móviles, cojines y decoración de cuarto.',
     params: [num('size', 'Alto (de punta a punta)', 10, { min: 4 })],
-    build: (p, g) => more.moon({ size: p.size, gauge: g }),
+    build: (p, g) => motif2.moonChain({ size: p.size, gauge: g }),
   },
   {
     id: 'sol', category: 'planas', name: 'Sol', icon: 'sun',
@@ -188,14 +192,14 @@ export const SHAPES = [
     id: 'arcoiris', category: 'planas', name: 'Arcoíris', icon: 'rainbow',
     description: 'Medio círculo con franjas de colores.',
     params: [num('diameter', 'Ancho', 12, { min: 4 }), select('bands', 'Franjas', 6, [3, 4, 5, 6].map((n) => ({ value: n, label: `${n} colores` })))],
-    build: (p, g) => more.rainbow({ diameter: p.diameter, bands: Number(p.bands), gauge: g }),
+    build: (p, g) => motif2.rainbowPa({ diameter: p.diameter, bands: Number(p.bands), gauge: g }),
   },
   {
     id: 'gota-plana', category: 'planas', name: 'Gota plana', icon: 'drop',
     description: 'Gotas de lluvia para móviles y llamas de vela.',
     params: [num('width', 'Ancho', 4), num('height', 'Alto', 6)],
     validate: (p) => (p.height < p.width ? 'El alto tiene que ser mayor que el ancho.' : null),
-    build: (p, g) => more.dropFlat({ width: p.width, height: p.height, gauge: g }),
+    build: (p, g) => motif2.dropPa({ width: p.width, height: p.height, gauge: g }),
   },
   {
     id: 'pez', category: 'planas', name: 'Pez', icon: 'fish',

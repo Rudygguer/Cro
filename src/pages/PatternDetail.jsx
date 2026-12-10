@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import PatternView, { ExplainToggle, Assembly, chartFor } from '../components/PatternView.jsx'
 import ChartViewer from '../components/ChartViewer.jsx'
 import { generate, shapeById } from '../engine/shapes.js'
@@ -16,6 +16,32 @@ export default function PatternDetail({ id }) {
   const rec = usePattern(id)
   const { explain } = useSettings()
   const [editing, setEditing] = useState(false)
+  const [focus, setFocus] = useState(false) // modo tejer: contador a pantalla completa
+
+  // En modo tejer: pantalla completa y que la pantalla no se apague.
+  useEffect(() => {
+    if (!focus) return
+    let lock = null
+    let off = false
+    navigator.wakeLock?.request('screen').then((l) => { if (off) l.release(); else lock = l }).catch(() => {})
+    document.documentElement.requestFullscreen?.().catch(() => {})
+    document.body.classList.add('focus-on')
+    const onKey = (e) => e.key === 'Escape' && setFocus(false)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      off = true
+      lock?.release().catch(() => {})
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
+      document.body.classList.remove('focus-on')
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [focus])
+  // Si la persona sale de pantalla completa con el sistema, también sale del modo tejer.
+  useEffect(() => {
+    const onFs = () => { if (!document.fullscreenElement) setFocus(false) }
+    document.addEventListener('fullscreenchange', onFs)
+    return () => document.removeEventListener('fullscreenchange', onFs)
+  }, [])
   const result = useMemo(() => (rec ? generate(rec.shapeId, rec.params, rec.gauge) : null), [rec])
 
   if (!rec) return <div className="page"><p>No encontré este patrón. <a href="#/patrones">Ver mis patrones</a></p></div>
@@ -74,8 +100,15 @@ export default function PatternDetail({ id }) {
         {shape?.name} · {describeGauge(rec.gauge)}
         {rec.shapeId === 'grafico' && <> · <a href={`#/graficos?desde=${rec.id}`}>Editar dibujo</a></>}
       </p>
+      <div className="detail-tools no-print">
+        {!finished && <button className="btn" onClick={() => setFocus(true)}>🧶 Modo tejer (pantalla completa)</button>}
+        <button className="btn ghost" onClick={() => window.print()}>🖨 Imprimir o guardar PDF</button>
+      </div>
 
-      <section className="counter">
+      <section className={`counter${focus && !finished ? ' focus' : ''}`}>
+        {focus && !finished && (
+          <button className="focus-exit" aria-label="Salir del modo tejer" onClick={() => setFocus(false)}>✕ Salir</button>
+        )}
         {finished ? (
           <div className="finished">
             <strong>¡Terminaste esta pieza! 🎉</strong>

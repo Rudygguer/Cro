@@ -355,7 +355,7 @@ export function chainLeaf({ length, width, gauge, kind = 'hoja' }) {
         ? 'Final: corta la hebra dejando unos 20 cm para coser el pétalo.'
         : 'Final: si quieres tallo, haz 6 cad, vuelve con 5 pd por las cadenetas y une a la hoja. Corta la hebra y escóndela. Si quieres la vena del medio, borda una línea de pd por encima de la cadeneta.',
     }],
-    chart: { type: 'chainround', rowIds: rows.map((r) => r.id), chain: n, sideA, tip, extra: chartExtra.length },
+    chart: { type: 'chainround', rowIds: rows.map((r) => r.id), chain: n, sideA, mirror: true, tip, layers: chartExtra.map(() => ({ side: 'both', entries: Array.from({ length: m + 2 }, () => 'pb') })) },
     size: `Medida aproximada: ${fmt((n + 1) / u.st)} cm de largo × ${fmt(realW)} cm de ancho.`,
     meters: yarnMeters(k.eq(), gauge),
   }
@@ -608,7 +608,7 @@ export function butterfly({ width, gauge }) {
   k.add('cad', 4 * B.big.ch + 4 * B.small.ch)
   k.add('pd', 4)
   const wingEls = (w) => [{ k: 'ch', n: w.ch }, { k: 'grp', n: w.n, st: w.st }, { k: 'ch', n: w.ch }, { k: 'grp', n: 1, st: 'pd' }]
-  const rounds = [{ shape: 'circle', rot: -Math.PI / 2, elements: [...wingEls(B.big), ...wingEls(B.big), ...wingEls(B.small), ...wingEls(B.small)] }]
+  const rounds = [{ shape: 'butterfly', rot: -Math.PI / 2, elements: [...wingEls(B.big), ...wingEls(B.big), ...wingEls(B.small), ...wingEls(B.small)] }]
   for (let e = 1; e <= B.edge; e++) {
     const per = 2 * (B.big.n + B.small.n + B.big.ch * 2 + B.small.ch * 2) + 6 * e
     rows.push(makeRow({
@@ -616,11 +616,12 @@ export function butterfly({ width, gauge }) {
       text: `${e === 1 ? 'Si quieres, cambia de color. ' : ''}cad 1, alrededor de cada ala: 1 pb en cada cad y en cada punto, con 2 pb en cada uno de los puntos del medio del ala; 1 pd en el centro entre ala y ala. Une con 1 pd (unos ${per} pb)`,
       long: `${e === 1 ? 'Esta vuelta hace un borde: queda muy linda en otro color. ' : ''}Teje 1 cadeneta y rodea cada ala con puntos bajos: 1 en cada cadeneta y en cada punto, y 2 puntos bajos en cada uno de los puntos del medio del ala para que se mantenga redonda. Entre un ala y la siguiente, haz 1 punto deslizado en el centro. Une con 1 punto deslizado al primer punto.`,
     }))
+    // Cada ala se rodea de pb; entre ala y ala, un pd.
     rounds.push({
       shape: 'butterfly', rot: -Math.PI / 2,
       elements: Array.from({ length: 4 }, (_, w) => {
         const W = w < 2 ? B.big : B.small
-        return [{ k: 'grp', n: 1, st: 'pd' }, ...Array.from({ length: W.n + 2 * W.ch + 2 * e }, () => ({ k: 'grp', n: 1, st: 'pb' }))]
+        return [...Array.from({ length: W.n + 2 * W.ch + 2 * e }, () => ({ k: 'grp', n: 1, st: 'pb' })), { k: 'grp', n: 1, st: 'pd' }]
       }).flat(),
     })
     k.add('pb', per)
@@ -713,7 +714,27 @@ export function squareAround({ anchors, gauge, first, prefix = 'r' }) {
     }
     return 0
   }
-  const groupStitch = (th) => stitchFor(Math.max(HEIGHT.mpa, (sq(th) - bridgeRadius(pts, th)) * u.row + 0.6), TALL)
+  // Alto que necesita un grupo: el hueco medio entre las cadenetas y el borde del cuadrado,
+  // tomado a lo ancho del grupo (unos 3 puntos), no en un solo punto.
+  const groupStitch = (th) => {
+    const d = 1.6 / u.st / Math.max(0.5, sq(th))
+    const gaps = [-d, 0, d].map((o) => sq(th + o) - bridgeRadius(pts, th + o))
+    const gap = gaps.reduce((acc, v) => acc + v, 0) / gaps.length
+    return stitchFor(Math.max(HEIGHT.mpa, gap * u.row + 0.6), TALL)
+  }
+  // Suaviza: dos grupos vecinos no se llevan más de un alto de diferencia, así el borde queda parejo.
+  const smooth = (list) => {
+    const sorted = [...list].sort((p, q) => angleNorm(p.th) - angleNorm(q.th))
+    const lv = sorted.map((it) => TALL.indexOf(it.st))
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < lv.length; i++) {
+        const j = (i + 1) % lv.length
+        if (lv[i] - lv[j] > 1) lv[j] = lv[i] - 1
+        if (lv[j] - lv[i] > 1) lv[i] = lv[j] - 1
+      }
+    }
+    sorted.forEach((it, i) => { it.st = TALL[lv[i]] })
+  }
   let s0 = Math.max(1, Math.round((2 * a * u.st) / 4.2) - 1)
   let items
   for (let tries = 0; tries < 6; tries++, s0++) {
@@ -733,6 +754,7 @@ export function squareAround({ anchors, gauge, first, prefix = 'r' }) {
     const used = new Set(items.map((it) => arcOf(it.th)))
     if (used.size === n) break
   }
+  smooth(items)
   items.forEach((it) => { it.arc = arcOf(it.th) })
   // Orden de trabajo: por arcos, desde el primero, y dentro de cada arco por ángulo.
   const order = [...items].sort((p, q) => (p.arc - q.arc) || (((angleNorm(p.th) - pts[p.arc].a + 4 * Math.PI) % (2 * Math.PI)) - ((angleNorm(q.th) - pts[q.arc].a + 4 * Math.PI) % (2 * Math.PI))))

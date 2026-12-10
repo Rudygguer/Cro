@@ -3,6 +3,7 @@
 import { perCm, yarnMeters } from './gauge.js'
 import { makeRow, fmt } from './builder.js'
 import { starRounds, flowerRounds, heartRounds, squareAround } from './motifs.js'
+import { BORDERS } from './motifs2.js'
 
 /** Altura de una vuelta de pa, en cm (un pa mide unas 2,3 vueltas de pb). */
 const roundHeight = (gauge) => 2.3 / perCm(gauge).row
@@ -77,7 +78,13 @@ function figureCenter(center, points, width, gauge) {
   return { name: 'corazón', ...heartRounds(R, gauge) }
 }
 
-export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, center = 'clasico', points = 5, colors = 'uno', cols = 1, rows = 1 }) {
+export const JOINS = {
+  cosido: 'Cosidos con aguja lanera',
+  pb: 'Unidos con una vuelta de punto bajo',
+  marcha: 'Unidos sobre la marcha (join-as-you-go)',
+}
+
+export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, center = 'clasico', points = 5, colors = 'uno', cols = 1, rows = 1, join = 'cosido', border = 'ninguno' }) {
   const def = GRANNY_SHAPES[shape] || GRANNY_SHAPES.cuadrado
   const N = def.sides
   const c = def.corner
@@ -221,12 +228,33 @@ export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, 
   const colorList = nColors > 1
     ? perColor.map((v, i) => ({ name: `color ${i + 1}`, meters: yarnMeters(v * pieces, gauge) }))
     : null
-  const assembly = pieces > 1 ? [
+  // Unión de los cuadros y borde final.
+  const B = BORDERS[border] && BORDERS[border].m ? BORDERS[border] : null
+  const perim = pieces > 1 ? 2 * (cols + rows) * w : N * w
+  const borderStitches = B ? Math.round(perim * perCm(gauge).st) : 0
+  const borderEq = B ? (borderStitches / B.m) * B.eq + borderStitches * 0.2 : 0
+  const borderSteps = B ? [
+    `Borde (${B.name.toLowerCase()}): une el hilo en una esquina${pieces > 1 ? ' de la manta' : ''}. cad 1 y, por todo el contorno, ${B.m === 1 ? `${B.short} en cada punto y en cada espacio` : `repite: ${B.short}`}. En cada esquina haz 3 pb en el espacio de la esquina. Si al llegar a una esquina te sobran puntos, haz 1 pb en cada uno. Une con 1 pd y esconde la hebra.`,
+    ...(B.note ? [B.note] : []),
+  ] : []
+  const joinCount = pieces > 1 ? (cols - 1) * rows + (rows - 1) * cols : 0
+  const joinEq = join === 'cosido' ? joinCount * w * perCm(gauge).st * 0.8 : join === 'pb' ? joinCount * w * perCm(gauge).st * 1.2 : 0
+  const joinSteps = pieces <= 1 ? [] : join === 'marcha' ? [
+    `Teje el primer cuadro completo. Desde el segundo, la última vuelta de cada cuadro se une al vecino mientras la tejes: acomódalos en ${rows} filas de ${cols}.`,
+    'En el lado que se une, cada vez que el patrón diga "cad 1" entre grupos, haz en cambio: 1 pd en el espacio de enfrente del cuadro vecino. Así los dos cuadros quedan pegados.',
+    'En las esquinas que se unen, en lugar de "cad 2" haz: cad 1, 1 pd en el espacio de la esquina del vecino, cad 1. Cuando se juntan 4 esquinas, haz el pd en el mismo punto donde se unieron las anteriores.',
+    'Teje los cuadros fila por fila, de izquierda a derecha: el primero de cada fila se une solo arriba; los demás, a la izquierda y arriba.',
+  ] : join === 'pb' ? [
     `Acomoda los ${pieces} cuadros en ${rows} filas de ${cols}, como quieras que se vean los colores.`,
-    'Une los cuadros de a dos, con el lado bonito hacia afuera: cóselos con aguja lanera por la hebra de atrás, o únelos con una vuelta de pb tomando las dos capas.',
+    'Pon dos cuadros juntos, con los lados del revés hacia adentro (lo bonito hacia afuera). Une el hilo en una esquina tomando las dos capas y teje 1 pb en cada punto y en cada espacio, atravesando los dos cuadros. Queda un cordoncito en relieve.',
+    'Primero une los cuadros de cada fila; después une las filas entre sí con el mismo método, cuidando que las esquinas coincidan.',
+  ] : [
+    `Acomoda los ${pieces} cuadros en ${rows} filas de ${cols}, como quieras que se vean los colores.`,
+    'Pon dos cuadros lado a lado, con lo bonito hacia arriba. Con la hebra larga y la aguja lanera, cóselos por la hebra de atrás de cada punto (el punto colchonero): la costura queda plana y casi no se ve.',
     'Primero une todos los cuadros de cada fila; después une las filas entre sí, cuidando que las esquinas coincidan.',
-    'Para terminar, teje 1 o 2 vueltas de pb alrededor de toda la manta, con 3 pb en cada esquina.',
-  ] : null
+  ]
+  const assembly = joinSteps.length || borderSteps.length ? [...joinSteps, ...borderSteps] : null
+  if (pieces > 1 && join === 'marcha') sections[0].outro = 'Corta la hebra y escóndela. En los cuadros que se unen a otros, la última vuelta se teje uniéndola (mira el armado).'
   return {
     title: pieces > 1 ? `Manta de ${title.toLowerCase()}` : title,
     sections,
@@ -234,7 +262,7 @@ export function granny({ shape = 'cuadrado', width = 10, rounds: wanted, gauge, 
     size: pieces > 1
       ? `Cada pieza mide unos ${fmt(w)} cm ${what}. La manta de ${cols} × ${rows} medirá unos ${fmt(w * cols)} × ${fmt(w * rows)} cm.`
       : `Medida aproximada: ${fmt(w)} cm ${what}, con ${R} vuelta${R > 1 ? 's' : ''}.`,
-    meters: yarnMeters(eq * pieces, gauge),
+    meters: yarnMeters(eq * pieces + joinEq + borderEq, gauge),
     colors: colorList,
     assembly,
     granny: true,

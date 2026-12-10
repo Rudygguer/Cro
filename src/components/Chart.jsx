@@ -20,6 +20,15 @@ export function Symbol({ k, x = 0, y = 0, angle = 0, size = 10, active }) {
     const bars = k === 'dtr' ? [-0.2, 0.1, 0.4] : k === 'tr' ? [-0.05, 0.3] : [0.1]
     d = `M0,${s}L0,${-s}M${-s * 0.45},${-s}L${s * 0.45},${-s}` + bars.map((b) => `M${-s * 0.3},${s * (b + 0.15)}L${s * 0.3},${s * (b - 0.15)}`).join('')
   } else if (k === 'sl') return <circle cx={x} cy={y} r={s * 0.3} fill={stroke} />
+  else if (k === 'puff' || k === 'popcorn') {
+    // Punto piña: un óvalo alargado; garbanzo: un óvalo relleno con su cierre.
+    return (
+      <g transform={`translate(${x} ${y}) rotate(${angle})`}>
+        <ellipse cx={0} cy={s * 0.1} rx={s * 0.32} ry={s * 0.75} fill={k === 'popcorn' ? stroke : 'none'} fillOpacity={k === 'popcorn' ? 0.25 : 0} stroke={stroke} strokeWidth={active ? 2 : 1.4} />
+        <path d={`M${-s * 0.3},${-s * 0.75}L${s * 0.3},${-s * 0.75}`} stroke={stroke} strokeWidth={active ? 2 : 1.4} />
+      </g>
+    )
+  } else if (k === 'crab') d = `M${-s * 0.6},${-s * 0.6}L${s * 0.6},${s * 0.6}M${s * 0.6},${-s * 0.6}L${-s * 0.6},${s * 0.6}M${-s * 0.9},${s * 0.95}L${s * 0.9},${s * 0.95}M${s * 0.55},${s * 0.7}L${s * 0.9},${s * 0.95}L${s * 0.55},${s * 1.2}`
   else if (k === 'ch') return <ellipse cx={x} cy={y} rx={s * 0.9} ry={s * 0.5} transform={`rotate(${angle} ${x} ${y})`} fill="none" stroke={stroke} strokeWidth={1.4} />
   return (
     <path
@@ -394,13 +403,13 @@ function PixelChart({ chart, active, onSelect }) {
 
 /** Granny: grupos de puntos altos en abanico, separados por cadenetas; las esquinas en su sitio. */
 /** Símbolo de cada punto escrito en español y su largo en el diagrama (en unidades de G). */
-export const ST_SYMBOL = { pd: 'sl', pb: 'sc', mpa: 'hdc', pa: 'dc', pad: 'tr', pdd: 'dtr' }
-const ST_LEN = { pd: 0.3, pb: 0.42, mpa: 0.6, pa: 0.78, pad: 0.98, pdd: 1.16 }
+export const ST_SYMBOL = { pd: 'sl', pb: 'sc', mpa: 'hdc', pa: 'dc', pad: 'tr', pdd: 'dtr', cangrejo: 'crab', pina: 'puff', garbanzo: 'popcorn' }
+const ST_LEN = { pd: 0.3, pb: 0.42, mpa: 0.6, pa: 0.78, pad: 0.98, pdd: 1.16, cangrejo: 0.42, pina: 0.78, garbanzo: 0.8 }
 
 // Contornos especiales: cuánto se aleja el borde en cada ángulo (medido desde arriba, en sentido horario).
 const OUTLINES = {
   heart: [[0, 0.78], [35, 1.0], [60, 1.04], [95, 0.95], [140, 0.98], [180, 1.22]],
-  butterfly: [[0, 0.62], [45, 1.08], [90, 0.72], [135, 0.92], [180, 0.62]],
+  butterfly: [[0, 0.95], [45, 1.6], [90, 1.08], [135, 1.38], [180, 0.95]],
 }
 function outlineFactor(name, th) {
   const table = OUTLINES[name]
@@ -428,20 +437,23 @@ function GrannyChart({ chart, active, onSelect }) {
   const G = 28
   const steps = chart.rounds.map(roundStep)
   const bases = []
-  steps.reduce((acc, st, i) => { bases[i] = acc; return acc + st * G }, 0.45 * G)
+  const start = chart.hole ? 1.8 * G : 0.45 * G
+  steps.reduce((acc, st, i) => { bases[i] = acc; return acc + st * G }, start)
   const lastN = chart.rounds.length ? chart.rounds[chart.rounds.length - 1].shape : 0
   const outer = bases[bases.length - 1] + steps[steps.length - 1] * G
   const R = (typeof lastN === 'number' && lastN > 2 ? outer / Math.cos(Math.PI / lastN) : OUTLINES[lastN] ? outer * 1.25 : outer) + G * 0.4
   const weight = (e) => {
     if (e.k === 'spike') return 1.1
+    if (e.k === 'picot') return 0.5
     if (e.k === 'ch') return 0.45 * e.n
     const n = e.sts ? e.sts.length : e.n
     if (e.sts) return 0.4 * n + 0.4
     if (e.st === 'pd') return 0.45
     return n >= 3 ? 1.6 : n === 2 ? 1.2 : 0.8
   }
+  const vb = chart.half ? `${-R - 5} ${-R - 5} ${2 * R + 10} ${R + G}` : `${-R - 5} ${-R - 5} ${2 * R + 10} ${2 * R + 10}`
   return (
-    <Frame size={[2 * R + 10, 2 * R + 10]} label="Diagrama desde el centro">
+    <svg className="chart" viewBox={vb} role="img" aria-label="Diagrama desde el centro">
       {chart.rounds.map((round, i) => {
         const step = steps[i]
         const rr = bases[i] + 0.5 * step * G
@@ -477,7 +489,7 @@ function GrannyChart({ chart, active, onSelect }) {
         els.forEach((e, j) => {
           const b = Math.floor(j / per)
           const u = (b + (centers[j % per] - shift) / bw) / blocks
-          let th = (N ? th0 : -Math.PI / 2) + 2 * Math.PI * u + (round.rot || 0)
+          let th = round.half ? Math.PI + Math.PI * u : (N ? th0 : -Math.PI / 2) + 2 * Math.PI * u + (round.rot || 0)
           let r = radius(th, rr)
           let dirTh = th
           if (N >= 3) {
@@ -524,6 +536,12 @@ function GrannyChart({ chart, active, onSelect }) {
             })
             return
           }
+          if (e.k === 'picot') {
+            const cx = bx + G * 0.3 * Math.cos(dirTh)
+            const cy = by + G * 0.3 * Math.sin(dirTh)
+            items.push(<circle key={j} cx={cx} cy={cy} r={G * 0.17} fill="none" stroke={on ? 'var(--vino)' : 'var(--azul)'} strokeWidth={1.4} />)
+            return
+          }
           if (e.st === 'pd') {
             items.push(<Symbol key={j} k="sl" x={bx + G * 0.12 * Math.cos(dirTh)} y={by + G * 0.12 * Math.sin(dirTh)} size={G * 0.42} active={on} />)
             return
@@ -563,51 +581,83 @@ function GrannyChart({ chart, active, onSelect }) {
           </g>
         )
       })}
-      <circle r={G * 0.25} fill="none" stroke="var(--azul)" strokeWidth={1.5} />
-    </Frame>
+      <circle r={chart.hole ? start - G * 0.05 : G * 0.25} fill="none" stroke="var(--azul)" strokeWidth={1.5} strokeDasharray={chart.hole ? '3 3' : undefined} />
+    </svg>
   )
 }
 
-/** Hoja o pétalo: puntos a los dos lados de una cadeneta, cada uno con su alto. */
+/** Puntos sobre una cadeneta (hoja, pétalo, luna, nube): arriba un lado, abajo el otro, y capas de las vueltas siguientes. */
 function ChainRoundChart({ chart, active, onSelect }) {
   const G = 26
   const cw = G * 0.5
   const n = chart.chain
+  const sts = (e) => (typeof e === 'string' ? [e] : e.sts)
+  const hOf = (e) => Math.max(...sts(e).map((st) => ST_LEN[st] || 0.3)) * G
+  const maxA = Math.max(G * 0.3, ...chart.sideA.map(hOf))
+  const bottom = chart.mirror ? chart.sideA : chart.sideB
+  const maxB = bottom ? Math.max(G * 0.3, ...bottom.map(hOf)) : 0
+  const layers = chart.layers || []
+  const layerH = (L) => Math.max(...L.entries.map(hOf)) + G * 0.12
+  const upTotal = layers.filter((L) => L.side !== 'bottom').reduce((a, L) => a + layerH(L), 0)
+  const downTotal = layers.filter((L) => L.side === 'both' || L.side === 'bottom').reduce((a, L) => a + layerH(L), 0)
   const W = (n + 3) * cw
-  const tall = Math.max(...chart.sideA.map((st) => ST_LEN[st])) * G + chart.extra * G * 0.45 + G * 0.6
+  const top = maxA + upTotal + G * 0.6
+  const bot = maxB + downTotal + G * 0.6
   const on0 = chart.rowIds[0] === active
   const items = []
-  // Cadeneta de base, de izquierda (tallo) a derecha (punta).
+  // Un punto (o varios abiertos en abanico) parado sobre la posición x, hacia arriba (dir -1) o abajo (dir 1).
+  const put = (key, e, x, y0, dir, on) => {
+    const list = sts(e)
+    const k = list.length
+    list.forEach((st, q) => {
+      const len = (ST_LEN[st] || 0.3) * G
+      const a = k > 1 ? ((q - (k - 1) / 2) * Math.min(26, 120 / (k - 1)) * Math.PI) / 180 : 0
+      const dx = Math.sin(a) * dir * -1
+      const dy = Math.cos(a) * dir
+      if (st === 'pd') { items.push(<Symbol key={`${key}-${q}`} k="sl" x={x} y={y0 + dir * G * 0.15} size={G * 0.42} active={on} />); return }
+      items.push(<Symbol key={`${key}-${q}`} k={ST_SYMBOL[st]} x={x + (dx * len) / 2} y={y0 + (dy * len) / 2} angle={dir > 0 ? 180 + (a * 180) / Math.PI : (a * 180) / Math.PI} size={len} active={on} />)
+    })
+  }
   for (let q = 0; q < n; q++) items.push(<Symbol key={`c${q}`} k="ch" x={(q + 1) * cw} y={0} angle={0} size={cw * 1.05} active={on0} />)
-  chart.sideA.forEach((st, q) => {
-    const len = ST_LEN[st] * G
-    const x = (q + 2) * cw
-    items.push(<Symbol key={`a${q}`} k={ST_SYMBOL[st]} x={x} y={-G * 0.2 - len / 2} angle={0} size={len} active={on0} />)
-    items.push(<Symbol key={`b${q}`} k={ST_SYMBOL[st]} x={x} y={G * 0.2 + len / 2} angle={180} size={len} active={on0} />)
-  })
+  chart.sideA.forEach((e, q) => put(`a${q}`, e, (q + 2) * cw, -G * 0.2, -1, on0))
+  if (bottom) bottom.forEach((e, q) => put(`b${q}`, e, (q + 2) * cw, G * 0.2, 1, on0))
   const tx = n * cw
-  const tip = chart.tip.filter((t) => t !== 'cad2')
+  const tip = (chart.tip || []).filter((t) => t !== 'cad2')
   tip.forEach((st, q) => {
     const a = ((q - (tip.length - 1) / 2) * (tip.length > 2 ? 38 : 70) * Math.PI) / 180
     const len = ST_LEN[st] * G
     items.push(<Symbol key={`t${q}`} k={ST_SYMBOL[st]} x={tx + G * 0.15 + (len / 2) * Math.cos(a)} y={(len / 2) * Math.sin(a)} angle={(a * 180) / Math.PI + 90} size={len} active={on0} />)
   })
-  if (chart.tip.includes('cad2')) items.push(<Symbol key="tc" k="ch" x={tx + G * 0.55} y={0} angle={90} size={G * 0.42} active={on0} />)
+  if ((chart.tip || []).includes('cad2')) items.push(<Symbol key="tc" k="ch" x={tx + G * 0.55} y={0} angle={90} size={G * 0.42} active={on0} />)
   items.push(<Symbol key="sl" k="sl" x={cw * 0.2} y={0} size={G * 0.42} active={on0} />)
-  // Vueltas de borde: un contorno alrededor.
-  const outlines = Array.from({ length: chart.extra }, (_, e) => {
-    const off = Math.max(...chart.sideA.map((st) => ST_LEN[st])) * G + G * 0.3 + e * G * 0.45
-    const id = chart.rowIds[e + 1]
-    return (
-      <g key={`o${e}`} className="chart-row" data-row={id} onClick={() => onSelect?.(id)}>
-        <path d={`M${0},0 Q${W * 0.45},${-off * 1.15} ${tx + G * 0.6 + e * G * 0.3},0 Q${W * 0.45},${off * 1.15} 0,0 Z`} className={id === active ? 'ring on' : 'ring'} strokeDasharray="4 3" />
-      </g>
-    )
+  // Capas: cada vuelta siguiente, repartida a lo largo de la pieza.
+  let up = maxA + G * 0.3
+  let down = maxB + G * 0.3
+  const layerEls = layers.map((L, li) => {
+    const id = chart.rowIds[li + 1]
+    const on = id === active
+    const h = layerH(L)
+    const els = []
+    const span = (n + 1) * cw
+    const draw = (y0, dir, tag) => L.entries.forEach((e, q) => {
+      const x = cw * 0.5 + ((q + 0.5) / L.entries.length) * span
+      // Las puntas bajan: la capa sigue la forma de la pieza.
+      const t = (q + 0.5) / L.entries.length
+      const sag = (1 - Math.sin(Math.PI * t)) * (dir < 0 ? maxA : maxB) * 0.7
+      const before = items.length
+      put(`${tag}${li}-${q}`, e, x, y0 + dir * -sag, dir, on)
+      els.push(...items.splice(before))
+    })
+    if (L.side !== 'bottom') draw(-up, -1, 'u')
+    if (L.side === 'both' || L.side === 'bottom') draw(down, 1, 'd')
+    if (L.side !== 'bottom') up += h
+    if (L.side === 'both' || L.side === 'bottom') down += h
+    return <g key={`l${li}`} className="chart-row" data-row={id} onClick={() => onSelect?.(id)}>{els}</g>
   })
   return (
-    <svg viewBox={`${-G} ${-tall} ${W + 2 * G} ${2 * tall}`} className="chart" role="img" aria-label="Diagrama de la hoja">
-      {outlines}
+    <svg viewBox={`${-G} ${-top} ${W + 2 * G} ${top + bot}`} className="chart" role="img" aria-label="Diagrama sobre cadeneta">
       <g className="chart-row" data-row={chart.rowIds[0]} onClick={() => onSelect?.(chart.rowIds[0])}>{items}</g>
+      {layerEls}
     </svg>
   )
 }

@@ -3,6 +3,7 @@ import * as flat from './flat.js'
 import { yarnMeters } from './gauge.js'
 import { makeRow, fmt } from './builder.js'
 import { silhouette, SILHOUETTES } from './silhouette.js'
+import { cloudChart } from './motifs2.js'
 
 const last = (rows) => rows[rows.length - 1]
 
@@ -25,6 +26,7 @@ export function cloud({ width, gauge }) {
   return {
     ...base,
     title: 'Nube',
+    chart: cloudChart(base, k),
     sections: [{ ...base.sections[0], rows: [...rows, shell], intro: `${base.sections[0].intro} Al final, una vuelta de conchitas forma las bolitas de arriba.` }],
     size: `Medida aproximada: ${fmt(width)} cm de ancho × ${fmt(height)} cm de alto.`,
     meters: base.meters + Math.ceil(base.meters * 0.35),

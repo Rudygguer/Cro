@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Symbol, ST_SYMBOL } from './Chart.jsx'
 import ChartViewer from './ChartViewer.jsx'
+import Chart from './Chart.jsx'
 import AssemblyFigure from './AssemblyFigure.jsx'
 import { groupRows } from '../engine/builder.js'
 import { useSettings, updateSettings } from '../store.js'
@@ -30,13 +31,19 @@ const ST_LABEL = {
   pa: 'pa · punto alto',
   pad: 'pad · punto alto doble',
   pdd: 'pdd · punto alto triple',
+  cangrejo: 'punto cangrejo',
+  pina: 'punto piña (puff)',
+  garbanzo: 'punto garbanzo (popcorn)',
 }
 /** Puntos que aparecen en un diagrama de vueltas con grupos (granny, motivos) o de cadeneta (hoja). */
 function stitchesOf(chart) {
   const used = new Set()
+  const addE = (e) => (typeof e === 'string' ? used.add(e) : (e.sts || []).forEach((st) => used.add(st)))
   if (chart.type === 'chainround') {
-    chart.sideA.forEach((st) => used.add(st))
-    chart.tip.forEach((st) => st !== 'cad2' && used.add(st))
+    chart.sideA.forEach(addE)
+    ;(chart.sideB || []).forEach(addE)
+    ;(chart.tip || []).forEach((st) => st !== 'cad2' && used.add(st))
+    ;(chart.layers || []).forEach((L) => L.entries.forEach(addE))
     used.add('pd')
   } else {
     for (const r of chart.rounds) for (const e of r.elements) {
@@ -44,7 +51,7 @@ function stitchesOf(chart) {
       if (e.k === 'spike') e.sts.forEach((st) => used.add(st))
     }
   }
-  return ['pd', 'pb', 'mpa', 'pa', 'pad', 'pdd'].filter((st) => used.has(st))
+  return ['pd', 'pb', 'mpa', 'pa', 'pad', 'pdd', 'cangrejo', 'pina', 'garbanzo'].filter((st) => used.has(st))
 }
 
 export function Legend({ granny = false, chart = null }) {
@@ -304,6 +311,21 @@ export default function PatternView({ pattern, params, active: activeProp, onSel
           <Assembly pattern={pattern} selPart={selPart} onSelectPart={setSelPart} showFigure={!chart} />
         </div>
       </div>
+
+      {chart && (
+        <div className="print-charts">
+          <h3>Diagramas</h3>
+          {(shared ? [{ id: 'all', title: 'Diagrama', c: pattern.chart }] : withChart.map((s) => ({ id: s.id, title: s.title.replace(/ \((haz|repite).*\)$/, ''), c: chartFor(pattern, s) })))
+            .filter((x, i, all) => all.findIndex((y) => y.c === x.c) === i)
+            .map((x) => (
+              <figure key={x.id} className="print-chart">
+                <figcaption>{x.title}</figcaption>
+                <Chart chart={x.c} />
+                <ChartHelp chart={x.c} />
+              </figure>
+            ))}
+        </div>
+      )}
     </div>
   )
 }

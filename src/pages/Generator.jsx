@@ -120,7 +120,10 @@ export default function Generator({ shapeId, query }) {
             <>
               <div className="row-between">
                 <h2>{result.pattern.title}</h2>
-                <button className="btn" onClick={save}>Guardar en mis patrones</button>
+                <span className="head-actions">
+                  <button className="btn ghost no-print" onClick={() => window.print()}>🖨 Imprimir o PDF</button>
+                  <button className="btn" onClick={save}>Guardar en mis patrones</button>
+                </span>
               </div>
               <PatternView pattern={result.pattern} params={result.params} />
               <div className="sticky-save">

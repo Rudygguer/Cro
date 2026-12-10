@@ -394,3 +394,42 @@ button.chip-color:hover { border-color: var(--vino); }
 .pc-row select { max-width: 150px; }
 .pc-dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0003; }
 .field-group .hint { font-size: 0.85rem; opacity: 0.8; margin: 0 0 6px; }
+
+/* ---------- Modo tejer (contador a pantalla completa) ---------- */
+.detail-tools { display: flex; gap: 0.6rem; flex-wrap: wrap; margin: 0.6rem 0; }
+.head-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+body.focus-on { overflow: hidden; }
+.counter.focus {
+  position: fixed; inset: 0; z-index: 1000; margin: 0; border-radius: 0; border: none;
+  overflow-y: auto; padding: 3.2rem 1.2rem 1.2rem; display: flex; flex-direction: column; gap: 0.6rem;
+}
+.counter.focus .now-wrap { flex: 1; }
+.counter.focus .big-label { font-size: 2rem; padding: 0.5rem 1rem; }
+.counter.focus .now-text { font-size: clamp(1.5rem, 4.5vw, 2.4rem); line-height: 1.3; }
+.counter.focus .long { font-size: 1.15rem; }
+.counter.focus .tally { justify-content: center; font-size: 1.1rem; }
+.counter.focus .tally button { width: 72px; height: 72px; font-size: 2.2rem; }
+.counter.focus .tally strong { font-size: 2rem; }
+.counter.focus .counter-actions .btn { font-size: 1.2rem; padding: 0.9rem 1.2rem; }
+.focus-exit {
+  position: absolute; top: 0.6rem; right: 0.6rem; border: 2px solid var(--vino); background: #fff;
+  color: var(--vino); border-radius: 999px; padding: 0.35rem 0.9rem; font-weight: 700; cursor: pointer;
+}
+
+/* ---------- Imprimir / guardar PDF ---------- */
+.print-charts { display: none; }
+@media print {
+  .topbar, .no-print, .counter, .notes, .danger, .back, .sticky-save, .panel.form, form,
+  .pv-viewer, .sec-tabs, .fig-nav, .edit, .switch, .result > .row-between .btn, .hint a { display: none !important; }
+  body { background: #fff; }
+  .page, .panel, .result { box-shadow: none !important; border: none !important; padding: 0 !important; max-width: none !important; }
+  .pv-layout { display: block !important; }
+  .rowline { break-inside: avoid; }
+  .rowline.on, .rowline.done { background: none !important; opacity: 1 !important; border-left-color: transparent !important; box-shadow: none !important; }
+  .pv-text > .hint { display: none; }
+  .section { break-inside: auto; }
+  .print-charts { display: block; break-before: page; }
+  .print-chart { break-inside: avoid; margin: 0 0 1.5rem; }
+  .print-chart figcaption { font-weight: 700; margin-bottom: 0.4rem; }
+  .print-chart svg.chart { width: 100%; max-height: 22cm; height: auto; }
+}

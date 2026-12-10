@@ -123,7 +123,7 @@ describe('armador de amigurumi', () => {
   })
 })
 
-import { granny } from '../granny.js'
+import { granny, JOINS } from '../granny.js'
 describe('granny', () => {
   const g = gauges[1]
   for (const shape of ['cuadrado', 'triangulo', 'hexagono', 'circulo']) {
@@ -247,5 +247,55 @@ describe('puntos de los patrones publicados', () => {
     expect(pattern.sections[0].rows[0].tokens).toBeTruthy()
     const { pattern: suelto } = generate('circulo', { diameter: 4 }, g)
     expect(suelto.sections[0].rows[0].text).toMatch(/pa/)
+  })
+})
+
+import * as motif2 from '../motifs2.js'
+describe('bordes, uniones y figuras en pa', () => {
+  const g = gauges[1]
+  const grpSum = (rd) => rd.elements.filter((e) => e.k === 'grp').length
+  it('medio círculo: 7, 14, 21… y diagrama de medio círculo', () => {
+    const p = motif2.semicirclePa({ diameter: 14, gauge: g })
+    p.sections[0].rows.forEach((r, i) => expect(r.count).toBe(7 * (i + 1)))
+    expect(p.chart.rounds.every((rd) => rd.half)).toBe(true)
+  })
+  it('aro en pa: +12 por vuelta desde una cadeneta cerrada', () => {
+    const p = motif2.ringPa({ diameter: 14, hole: 6, gauge: g })
+    const c = p.sections[0].rows.map((r) => r.count).filter((n) => n % 12 === 0)
+    expect(c.length).toBeGreaterThan(1)
+    for (let i = 1; i < c.length; i++) expect(c[i] - c[i - 1]).toBe(12)
+    expect(p.chart.hole).toBeTruthy()
+  })
+  it('luna, gota, arcoíris y nube generan sin error y con diagrama', () => {
+    for (const [id, params] of [['luna', {}], ['gota-plana', {}], ['arcoiris', {}], ['semicirculo', {}], ['aro', {}], ['nube', {}]]) {
+      const shape = SHAPES.find((s) => s.id === id)
+      const r = generate(id, { ...defaultParams(shape), ...params }, g)
+      expect(r.error).toBeUndefined()
+      expect(r.pattern.chart).toBeTruthy()
+    }
+    const nube = generate('nube', defaultParams(SHAPES.find((s) => s.id === 'nube')), g).pattern
+    expect(nube.chart.type).toBe('chainround')
+  })
+  for (const kind of ['pb', 'cangrejo', 'picot', 'concha', 'pina', 'garbanzo']) {
+    it(`borde ${kind} en círculo y cuadrado`, () => {
+      const c = generate('circulo', { diameter: 10, borde: kind }, g).pattern
+      const plain = generate('circulo', { diameter: 10 }, g).pattern
+      expect(c.sections[0].rows.length).toBe(plain.sections[0].rows.length + 1)
+      expect(c.chart.rounds.length).toBe(c.chart.rowIds.length)
+      expect(c.meters).toBeGreaterThan(plain.meters)
+      const b = motif2.borderRound({ kind, count: 40, sides: 4, id: 'x', label: 'X' })
+      // Cada lado lleva lo mismo: el diagrama se reparte en 4 partes iguales.
+      expect(grpSum(b.round) % 4).toBe(0)
+    })
+  }
+  it('manta de granny: uniones y borde final', () => {
+    for (const union of Object.keys(JOINS)) {
+      const p = granny({ shape: 'cuadrado', width: 10, cols: 3, rows: 2, join: union, border: 'concha', gauge: g })
+      const text = JSON.stringify(p)
+      expect(text.length).toBeGreaterThan(100)
+      expect(p.meters).toBeGreaterThan(0)
+    }
+    const r = generate('granny', { ...defaultParams(SHAPES.find((s) => s.id === 'granny')), cols: 3, rows: 2, union: 'marcha', borde: 'pina' }, g)
+    expect(r.error).toBeUndefined()
   })
 })
