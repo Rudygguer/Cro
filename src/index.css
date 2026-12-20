@@ -433,3 +433,23 @@ body.focus-on { overflow: hidden; }
   .print-chart figcaption { font-weight: 700; margin-bottom: 0.4rem; }
   .print-chart svg.chart { width: 100%; max-height: 22cm; height: auto; }
 }
+
+/* ---------- Mosaico ---------- */
+.mosaic-check { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--radio); font-size: 0.95rem; }
+.mosaic-check.ok { background: #e8f5e9; color: #1b5e20; font-weight: 600; }
+.mosaic-check.warn { background: #fdecea; color: #8e1b1b; }
+.mosaic-check ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.mosaic-examples { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
+.mosaic-example { display: flex; flex-direction: column; gap: 0.15rem; text-align: left; border: 1px solid var(--borde); background: #fff; border-radius: 10px; padding: 0.55rem 0.75rem; font: inherit; cursor: pointer; min-height: 44px; }
+.mosaic-example:hover { border-color: var(--azul); }
+.mosaic-example strong { color: var(--azul-osc); }
+.mosaic-example span { color: var(--suave); font-size: 0.85rem; }
+.mosaic-band { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; padding-bottom: 0.6rem; border-bottom: 1px dashed var(--borde); }
+.mosaic-band .field { width: 7rem; }
+.mosaic-band .swatch-edit { display: inline-flex; align-items: center; gap: 0.3rem; }
+.mosaic-band .dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--borde); display: inline-block; }
+.mosaic-summary { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; padding: 0; margin: 0 0 0.75rem; list-style: none; color: var(--suave); }
+.mosaic-import-views { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.75rem; }
+.mosaic-import-views figure { margin: 0; flex: 1 1 220px; text-align: center; }
+.mosaic-import-views img, .mosaic-import-views canvas { width: min(100%, 320px); height: auto; max-height: 45vh; object-fit: contain; image-rendering: pixelated; border: 1px solid var(--borde); background: #fff; }
+.mosaic-import-views figcaption { color: var(--suave); font-size: 0.85rem; }

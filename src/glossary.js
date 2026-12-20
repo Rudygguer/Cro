@@ -127,6 +127,47 @@ export const GLOSSARY = [
     steps: ['Teje una vuelta de pb y no gires.', 'Mete la aguja en el punto de la derecha (al revés de lo normal), toma el hilo y sácalo.', 'Toma el hilo y pásalo por los 2 lazos.', 'Sigue así, avanzando hacia la derecha.'],
   },
   {
+    abbr: 'mosaico overlay', name: 'Mosaico overlay', symbol: null,
+    text: 'Técnica para tejer dibujos de dos colores sin cargar hilos. Cada fila se teje con un solo color y los colores se turnan (fila 1 color A, fila 2 color B, fila 3 color A…). Siempre se teje por el derecho, sin girar: al terminar cada fila cortas el hilo. Casi todo es punto bajo por la hebra de atrás; donde el gráfico tiene una X, haces un punto alto por delante que baja dos filas y tapa el punto de en medio. Así aparece el dibujo.',
+    steps: [
+      'Fila 1: cadeneta y punto bajo en el color A. Corta el hilo.',
+      'Fila 2: empieza con un pb de pie en el color B y teje pbt en todos los puntos. Corta el hilo.',
+      'Desde la fila 3: pbt en los cuadritos vacíos y X donde el gráfico lo marque. Corta el hilo al final de cada fila.',
+      'El primer y el último punto de cada fila son pb normales (por las dos hebras) para que los bordes queden firmes.',
+    ],
+  },
+  {
+    abbr: 'pbt', name: 'Punto bajo por la hebra de atrás', symbol: 'blo',
+    text: 'Es el punto principal del mosaico overlay. Al tejer solo por la hebra de atrás, la hebra de adelante queda libre: más adelante, las X se tejen justo en esas hebras libres.',
+    steps: [
+      'Mira la "V" de arriba del punto.',
+      'Mete la aguja solo por la hebra más alejada de ti (la de atrás).',
+      'Toma el hilo y sácalo: tendrás 2 lazos en la aguja.',
+      'Toma el hilo otra vez y pásalo por los 2 lazos.',
+    ],
+  },
+  {
+    abbr: 'X', name: 'Punto alto por delante (mosaico)', symbol: 'mx',
+    text: 'En los gráficos de mosaico, la X es un punto alto que se teje por delante del trabajo, metiendo la aguja en la hebra delantera libre del punto de dos filas más abajo (que es del mismo color que el hilo que tienes). Ese punto alto tapa el punto de la fila de en medio, y así el color "baja" y se forma el dibujo.',
+    steps: [
+      'Haz 1 lazada.',
+      'Baja la mirada dos filas: busca la hebra delantera libre del punto que está justo debajo (del mismo color que tu hilo).',
+      'Mete la aguja por esa hebra, por delante del tejido. Toma el hilo y sácalo (3 lazos en la aguja).',
+      'Toma el hilo y pásalo por 2 lazos. Otra vez, y pásalo por los 2 lazos que quedan.',
+      'Salta el punto de la fila de en medio que quedó tapado detrás de tu X: el siguiente punto se teje en el punto que sigue.',
+    ],
+  },
+  {
+    abbr: 'pb de pie', name: 'Punto bajo de pie (standing sc)', symbol: null,
+    text: 'Una forma de empezar una fila con un hilo nuevo sin hacer cadenetas ni nudos que se vean. En el mosaico overlay se usa al comienzo de cada fila.',
+    steps: [
+      'Haz un nudo corredizo y ponlo en la aguja (deja una hebra de unos 15 cm).',
+      'Mete la aguja en el primer punto de la fila.',
+      'Toma el hilo y sácalo: tendrás 2 lazos en la aguja.',
+      'Toma el hilo otra vez y pásalo por los 2 lazos. ¡Ya tienes tu primer punto!',
+    ],
+  },
+  {
     abbr: 'tapestry', name: 'Tapestry crochet', symbol: null,
     text: 'Técnica para tejer dibujos con varios colores en punto bajo. Los colores que no usas viajan escondidos dentro de los puntos, así no quedan hebras sueltas por detrás.',
     steps: ['Teje con un color y apoya los otros hilos encima de los puntos de la fila de abajo.', 'Mete la aguja por debajo de esos hilos al tejer cada punto, para que queden encerrados.', 'Para cambiar de color, en el último punto del color viejo haz la última lazada con el color nuevo.'],

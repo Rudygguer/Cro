@@ -134,7 +134,7 @@ export function rowCellsOf(chart, i) {
   const { w, h } = chart
   if (chart.technique !== 'c2c') {
     const y = h - 1 - i
-    const rtl = i % 2 === 0
+    const rtl = chart.technique === 'mosaic' ? !chart.left : i % 2 === 0
     return Array.from({ length: w }, (_, k) => [rtl ? w - 1 - k : k, y])
   }
   const list = []

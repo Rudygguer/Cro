@@ -92,6 +92,9 @@ export function ChartHelp({ chart }) {
   if (chart.type === 'pixel') {
     return <p className="hint">{chart.technique === 'c2c' ? 'Cada cuadrito es un bloque. Toca un cuadrito para ver su diagonal.' : 'Cada cuadrito es un punto bajo. Los números marcan las filas y de qué lado empiezan. Toca un cuadrito para ver su fila.'}{chart.w > 30 || chart.h > 30 ? ' El dibujo está dividido en cuadros de 20 × 20, como un tablero: las letras son las columnas y los números, las filas de cuadros.' : ''}</p>
   }
+  if (chart.type === 'mosaic') {
+    return <p className="hint">Cada cuadrito es un punto y el dibujo se ve tal como quedará. La X marca un punto alto por delante en la hebra delantera de dos filas más abajo; los cuadritos sin X son pbt. El rectángulo de color al costado es el color de cada fila, y los números están del lado donde empieza cada fila. Las columnas punteadas son el borde (pb por las dos hebras). Toca una fila para ver sus instrucciones.{chart.w > 30 || chart.h > 30 ? ' El dibujo está dividido en cuadros de 20 × 20 para no perderte.' : ''}</p>
+  }
   if (chart.type === 'granny') {
     return (
       <>

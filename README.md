@@ -16,6 +16,7 @@ Página para generar patrones de crochet a la medida: eliges una figura, pones e
 - **Glosario** de puntos y guía para hacer una **muestra de tensión**.
 
 - **Pixel art:** dibuja en una cuadrícula o convierte una imagen. Te da las instrucciones fila por fila en **tapestry** (punto bajo) o diagonal por diagonal en **C2C** (esquina a esquina), con el tamaño final y los metros de cada color.
+- **Mosaico overlay:** dibuja en dos colores (o empieza con un ejemplo, o convierte una imagen). La página revisa las reglas del mosaico, marca en rojo lo que no se puede tejer y lo arregla con un botón. Da el gráfico con las X y el color de cada fila, las instrucciones fila por fila (con repeticiones), espejo, repetir motivo, colores por franjas, puntos de borde, modo zurdo, y calcula medidas, hilo por color y cuántas hebras quedan para flecos o borde. En **Aprende** hay una guía paso a paso.
 
 ## Tecnologías
 
@@ -32,7 +33,7 @@ npm run build    # versión para publicar (carpeta dist/)
 
 ## Estructura
 
-- `src/engine/`: motor que calcula los patrones (figuras planas, figuras 3D, texto, grosores de hilo).
+- `src/engine/`: motor que calcula los patrones (figuras planas, figuras 3D, texto, grosores de hilo). `mosaic.js` tiene las reglas y el patrón del mosaico overlay.
 - `src/components/`: diagramas, formulario de hilo, vista del patrón.
 - `src/pages/`: pantallas de la página.
 - `src/store.js`: guardado de patrones en el navegador.

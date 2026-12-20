@@ -73,6 +73,78 @@ export default function Learn() {
           <li>Consulta el <a href="#/glosario">glosario</a> para ver cómo se hace cada punto.</li>
         </ul>
       </section>
+
+      <section className="panel" id="mosaico">
+        <h2>Mosaico overlay paso a paso</h2>
+        <p>
+          El <strong>mosaico overlay</strong> es una forma de tejer dibujos de dos colores. A diferencia del{' '}
+          <strong>tapestry</strong>, donde llevas los dos hilos a la vez y vas cambiando, aquí <strong>cada fila se teje con un
+          solo color</strong> y no tienes que cargar ningún hilo escondido. Los colores se turnan: una fila del color A, otra
+          del color B, otra del A… El dibujo aparece gracias a unos puntos altos (las <strong>X</strong>) que bajan y tapan la
+          fila de abajo.
+        </p>
+
+        <h3>Qué necesitas</h3>
+        <ul className="steps">
+          <li>Hilo de <strong>2 colores que contrasten mucho</strong> (por ejemplo, blanco y azul oscuro). Si se parecen, el dibujo no se ve.</li>
+          <li>Una aguja de crochet del grosor que pide tu hilo.</li>
+          <li>Tijeras: vas a cortar el hilo en cada fila.</li>
+          <li>Una aguja lanera (de punta roma) para esconder las hebras al final.</li>
+          <li>Opcional: un marcador de puntos.</li>
+        </ul>
+
+        <h3>Cómo leer el gráfico</h3>
+        <ul className="steps">
+          <li>Cada cuadrito es un punto y cada fila del gráfico es una fila de tu tejido.</li>
+          <li>Las filas se leen <strong>de abajo hacia arriba</strong>: la fila 1 es la de más abajo.</li>
+          <li>Si tejes con la mano derecha, lee cada fila <strong>de derecha a izquierda</strong>. Si eres zurda o zurdo, de izquierda a derecha.</li>
+          <li>Al costado de cada fila verás su color: el hilo que usas en esa fila.</li>
+          <li><strong>Cuadrito vacío</strong> = 1 <strong>pbt</strong> (punto bajo solo por la hebra de atrás).</li>
+          <li><strong>X</strong> = 1 punto alto por delante, metiendo la aguja en la hebra delantera libre del punto de <strong>dos filas más abajo</strong>. Tapa el punto de la fila de en medio, que se salta.</li>
+          <li>El <strong>primer y el último punto</strong> de cada fila son pb normales (por las dos hebras): así los bordes quedan firmes.</li>
+        </ul>
+
+        <h3>Las primeras filas</h3>
+        <ol className="steps">
+          <li><strong>Fila 1 (color A):</strong> teje una cadeneta con tantos puntos como columnas tenga el gráfico, más 1. Haz 1 pb en la 2ª cadeneta desde la aguja y 1 pb en cada cadeneta. Corta el hilo dejando unos 15 cm.</li>
+          <li><strong>Fila 2 (color B):</strong> vuelve al principio de la fila (no gires el tejido). Empieza con un <strong>pb de pie</strong> en el primer punto, teje pbt en todos los puntos y termina con 1 pb normal en el último. Corta el hilo.</li>
+          <li><strong>Fila 3 (color A):</strong> otra vez desde el principio, pb de pie con el color A. Ahora sigue el gráfico: pbt en los cuadritos vacíos y una X donde la veas, en la hebra delantera de la fila 1 (también de color A). Corta el hilo.</li>
+          <li><strong>Fila 4 en adelante:</strong> lo mismo, turnando los colores. Las X de una fila de color B bajan a la fila de color B de dos filas atrás.</li>
+        </ol>
+        <p className="hint">Recuerda: el tejido siempre mira hacia ti por el mismo lado (el derecho). Nunca lo giras.</p>
+
+        <h3>Las 3 reglas del gráfico</h3>
+        <p>No cualquier dibujo se puede tejer en mosaico. Tiene que cumplir tres reglas:</p>
+        <ol className="steps">
+          <li><strong>La primera fila no puede tener cuadritos del otro color.</strong> No hay nada debajo de ella, así que ninguna X puede bajar a taparla.</li>
+          <li><strong>La última fila tampoco.</strong> Un cuadrito "del otro color" aparece porque la X de la fila de arriba lo tapa, y encima de la última fila no hay nada.</li>
+          <li><strong>Nunca dos X una encima de otra.</strong> Una X necesita la hebra delantera libre de un pbt de dos filas abajo; si ahí hay otra X, no hay dónde tejerla.</li>
+        </ol>
+        <p className="hint">No te preocupes: el editor de mosaico revisa estas reglas solo, te marca los cuadritos con problemas y puede arreglarlos automáticamente.</p>
+
+        <h3>¿Cortar el hilo en cada fila o ir y volver?</h3>
+        <p>
+          Hay dos formas de tejer mosaico overlay. Una es <strong>cortar el hilo al final de cada fila</strong> y empezar la
+          siguiente siempre desde el mismo lado. La otra es tejer de ida y vuelta llevando los hilos por el costado. Para empezar,
+          te recomendamos <strong>cortar en cada fila</strong>: es más fácil, cada fila del gráfico es una fila de tu tejido, siempre
+          tejes por el derecho y no te confundes con los colores.
+        </p>
+        <p>Al terminar te quedan muchas hebras en los costados. Hay dos formas de terminarlas:</p>
+        <ul className="steps">
+          <li><strong>Flecos:</strong> anuda las hebras de dos en dos, bien cerca del borde, y córtalas todas parejas a unos 8 cm. Es rápido y queda muy lindo en tapices, bufandas y mantas.</li>
+          <li><strong>Esconderlas con un borde:</strong> corta las hebras a unos 3 cm, apóyalas sobre el borde y teje 2 vueltas de pb alrededor de toda la pieza, encerrándolas dentro de los puntos. Queda prolijo, ideal para posavasos, bolsos y almohadones.</li>
+        </ul>
+
+        <h3>Consejos</h3>
+        <ul className="steps">
+          <li><strong>Cuenta los puntos</strong> al final de cada fila: siempre deben ser los mismos.</li>
+          <li>Pon un <strong>marcador</strong> en el primer punto de cada fila para encontrarlo fácil.</li>
+          <li>Deja <strong>hebras de unos 15 cm</strong> al empezar y al cortar: así alcanzan para anudar o esconder.</li>
+          <li>Mantén la <strong>tensión pareja</strong>. Las X tienen que estirarse dos filas: no las tejas apretadas.</li>
+          <li>Antes de un proyecto grande, teje el <strong>“Posavasos de práctica”</strong> del editor: es chiquito y aprendes todo.</li>
+        </ul>
+        <a className="btn" href="#/mosaico">Abrir el editor de mosaico</a>
+      </section>
     </div>
   )
 }

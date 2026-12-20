@@ -299,7 +299,7 @@ export const TILE = 20
 /** Nombre de columna del tablero: A, B, … Z, AA, AB… */
 const colName = (i) => (i < 26 ? String.fromCharCode(65 + i) : colName(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26)))
 /** ¿El dibujo es grande y conviene dividirlo en cuadros como un tablero? */
-export const isBig = (chart) => chart?.type === 'pixel' && (chart.w > 30 || chart.h > 30)
+export const isBig = (chart) => (chart?.type === 'pixel' || chart?.type === 'mosaic') && (chart.w > 30 || chart.h > 30)
 /** Nombre del cuadro del tablero (A1 = abajo a la izquierda) donde empieza una fila o diagonal. */
 export function tileOf(chart, rowId) {
   const i = chart.rowIds.indexOf(rowId)
@@ -397,6 +397,86 @@ function PixelChart({ chart, active, onSelect }) {
         <text key={i} x={i % 2 === 0 ? w * c + 4 : -4} y={(h - 1 - i) * c + c / 2 + 4} textAnchor={i % 2 === 0 ? 'start' : 'end'} className={`chart-label${i === ai ? ' on' : ''}`}>{big && i % 2 === 1 ? '' : i + 1}</text>
       ))}
       {chart.technique === 'c2c' && <text x={w * c} y={h * c + (big ? 14 : 18)} textAnchor="end" className="chart-label">empieza aquí ↑</text>}
+    </svg>
+  )
+}
+
+
+/** Mosaico overlay: el dibujo tal como se ve, con una X donde va cada punto alto por delante. */
+function MosaicChart({ chart, active, onSelect }) {
+  const { w, h, rowIds, xs, left } = chart
+  const c = 16
+  const big = isBig(chart)
+  const pad = big ? 40 : 36
+  const W = w * c + 2 * pad
+  const H = h * c + 2 * pad
+  const ai = rowIds.indexOf(active)
+  const step = h > 40 ? 5 : 1
+  const gridId = `mg${w}x${h}`
+  // Todas las X en un solo trazo (rápido aunque haya miles).
+  let xPath = ''
+  const m = 4
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!xs[y * w + x]) continue
+    const x0 = x * c
+    const y0 = y * c
+    xPath += `M${x0 + m},${y0 + m}L${x0 + c - m},${y0 + c - m}M${x0 + c - m},${y0 + m}L${x0 + m},${y0 + c - m}`
+  }
+  const tiles = []
+  const tileLabels = []
+  if (big) {
+    for (let x = TILE; x < w; x += TILE) tiles.push(`M${x * c},0V${h * c}`)
+    for (let y = TILE; y < h; y += TILE) tiles.push(`M0,${(h - y) * c}H${w * c}`)
+    for (let tx = 0; tx * TILE < w; tx++) {
+      const cx = (tx * TILE + Math.min(TILE, w - tx * TILE) / 2) * c
+      tileLabels.push(<text key={`c${tx}`} x={cx} y={-14} textAnchor="middle" className="tile-label">{colName(tx)}</text>)
+    }
+    for (let ty = 0; ty * TILE < h; ty++) {
+      const cy = (h - ty * TILE - Math.min(TILE, h - ty * TILE) / 2) * c
+      tileLabels.push(<text key={`r${ty}`} x={left ? w * c + 22 : -22} y={cy + 6} textAnchor="middle" className="tile-label">{ty + 1}</text>)
+    }
+  }
+  const pick = (e) => {
+    const svg = e.currentTarget.ownerSVGElement || e.currentTarget
+    const pt = svg.createSVGPoint()
+    pt.x = e.clientX
+    pt.y = e.clientY
+    const p = pt.matrixTransform(e.currentTarget.getScreenCTM().inverse())
+    const y = Math.floor(p.y / c)
+    if (y >= 0 && y < h) onSelect?.(rowIds[h - 1 - y])
+  }
+  // Los números y el color de cada fila van del lado donde se empieza.
+  const startX = left ? -6 : w * c + 6
+  const chipX = left ? -pad + 4 : w * c + pad - 12
+  return (
+    <svg className="chart pixel-chart" viewBox={`${-pad} ${-pad} ${W} ${H}`} role="img" aria-label="Gráfico del mosaico">
+      <defs>
+        <pattern id={gridId} width={c} height={c} patternUnits="userSpaceOnUse">
+          <path d={`M${c},0V${c}H0`} fill="none" stroke="rgba(0,0,0,.2)" strokeWidth={0.8} />
+        </pattern>
+      </defs>
+      <g onClick={pick} style={{ cursor: 'pointer' }}>
+        <image href={chartImage(chart)} x={0} y={0} width={w * c} height={h * c} preserveAspectRatio="none" style={{ imageRendering: 'pixelated' }} />
+        <rect x={0} y={0} width={w * c} height={h * c} fill={`url(#${gridId})`} />
+        <path d={xPath} stroke="rgba(0,0,0,.55)" strokeWidth={1.6} strokeLinecap="round" fill="none" />
+        <path d={xPath} stroke="rgba(255,255,255,.55)" strokeWidth={0.6} strokeLinecap="round" fill="none" />
+        {chart.edge > 0 && (
+          <>
+            <rect x={0} y={0} width={chart.edge * c} height={h * c} fill="rgba(255,255,255,.18)" stroke="rgba(0,0,0,.35)" strokeDasharray="3 3" />
+            <rect x={(w - chart.edge) * c} y={0} width={chart.edge * c} height={h * c} fill="rgba(255,255,255,.18)" stroke="rgba(0,0,0,.35)" strokeDasharray="3 3" />
+          </>
+        )}
+        {big && <path d={tiles.join('')} stroke="var(--azul)" strokeWidth={2.5} fill="none" />}
+        {ai >= 0 && <rect data-row={active} x={1.5} y={(h - 1 - ai) * c + 1.5} width={w * c - 3} height={c - 3} fill="none" stroke="var(--vino)" strokeWidth={3} />}
+      </g>
+      {tileLabels}
+      {Array.from({ length: h }, (_, i) => i).map((i) => (
+        <rect key={`k${i}`} x={chipX} y={(h - 1 - i) * c + 3} width={8} height={c - 6} rx={2} fill={chart.colors[chart.rowColors[i]]} stroke="rgba(0,0,0,.35)" strokeWidth={0.6} />
+      ))}
+      {Array.from({ length: h }, (_, i) => i).filter((i) => i === 0 || (i + 1) % step === 0 || i === ai).map((i) => (
+        <text key={i} x={startX} y={(h - 1 - i) * c + c / 2 + 4} textAnchor={left ? 'end' : 'start'} className={`chart-label${i === ai ? ' on' : ''}`}>{i + 1}</text>
+      ))}
+      <text x={left ? 0 : w * c} y={h * c + 18} textAnchor={left ? 'start' : 'end'} className="chart-label">{left ? 'empieza aquí →' : '← empieza aquí'}</text>
     </svg>
   )
 }
@@ -662,7 +742,7 @@ function ChainRoundChart({ chart, active, onSelect }) {
   )
 }
 
-const CHARTS = { chainround: ChainRoundChart, granny: GrannyChart, radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart, pixel: PixelChart }
+const CHARTS = { chainround: ChainRoundChart, granny: GrannyChart, radial: RadialChart, square: SquareChart, oval: OvalChart, rows: RowsChart, star: StarChart, profile: ProfileChart, pixel: PixelChart, mosaic: MosaicChart }
 
 export default function Chart({ chart, active, onSelect }) {
   const C = CHARTS[chart?.type]

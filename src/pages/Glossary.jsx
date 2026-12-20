@@ -12,6 +12,12 @@ function GlossarySymbol({ k }) {
       <path d="M-6,7 Q0,3 6,7" fill="none" stroke="var(--vino)" strokeWidth={1.6} />
     </g>
   )
+  else if (k === 'mx') inner = (
+    <g stroke="var(--vino)" strokeWidth={1.8} strokeLinecap="round">
+      <line x1={-5.5} y1={-5.5} x2={5.5} y2={5.5} />
+      <line x1={-5.5} y1={5.5} x2={5.5} y2={-5.5} />
+    </g>
+  )
   else inner = <Symbol k={k} size={13} />
   return <svg width="40" height="40" viewBox="-10 -10 20 20" aria-hidden="true">{inner}</svg>
 }

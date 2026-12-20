@@ -4,6 +4,7 @@ import { solidPattern, profiles } from './solids.js'
 import * as extra from './extra.js'
 import { MODELS, assemble, combine, optionalParts, modelParts, VARIANTS, EXTRAS, SLOT_NAMES } from './assembler.js'
 import { pixelPattern, PIXEL_DEFAULT, colorById } from './pixel.js'
+import { mosaicPattern, MOSAIC_DEFAULT } from './mosaic.js'
 import { compositeFigure } from './figure.js'
 import { granny, GRANNY_SHAPES, FIGURE_CENTERS, JOINS } from './granny.js'
 import * as motif from './motifs.js'
@@ -632,6 +633,14 @@ SHAPES.push({
   description: 'Dibujo en cuadrícula tejido en tapestry o C2C.',
   params: ['w', 'h', 'cells', 'colors', 'technique', 'name'].map((id) => ({ id, type: 'data', default: PIXEL_DEFAULT[id] })),
   build: (p, g) => pixelPattern({ ...p, gauge: g }),
+})
+
+// Mosaico overlay: tampoco aparece en el catálogo, tiene su propia página.
+SHAPES.push({
+  id: 'mosaico', category: 'pixel', name: 'Mosaico overlay', icon: 'grid',
+  description: 'Dibujo de dos colores tejido en mosaico overlay.',
+  params: ['w', 'h', 'cells', 'colors', 'bands', 'edge', 'left', 'finish', 'name'].map((id) => ({ id, type: 'data', default: MOSAIC_DEFAULT[id] })),
+  build: (p, g) => mosaicPattern({ ...p, gauge: g }),
 })
 
 // El armador es una "figura" más: junta varias piezas en un solo patrón.

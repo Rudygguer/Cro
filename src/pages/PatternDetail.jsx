@@ -99,6 +99,7 @@ export default function PatternDetail({ id }) {
       <p className="hint">
         {shape?.name} · {describeGauge(rec.gauge)}
         {rec.shapeId === 'grafico' && <> · <a href={`#/graficos?desde=${rec.id}`}>Editar dibujo</a></>}
+        {rec.shapeId === 'mosaico' && <> · <a href={`#/mosaico?desde=${rec.id}`}>Editar mosaico</a></>}
       </p>
       <div className="detail-tools no-print">
         {!finished && <button className="btn" onClick={() => setFocus(true)}>🧶 Modo tejer (pantalla completa)</button>}
