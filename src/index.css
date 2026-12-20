@@ -453,3 +453,20 @@ body.focus-on { overflow: hidden; }
 .mosaic-import-views figure { margin: 0; flex: 1 1 220px; text-align: center; }
 .mosaic-import-views img, .mosaic-import-views canvas { width: min(100%, 320px); height: auto; max-height: 45vh; object-fit: contain; image-rendering: pixelated; border: 1px solid var(--borde); background: #fff; }
 .mosaic-import-views figcaption { color: var(--suave); font-size: 0.85rem; }
+
+/* ---------- Generar una figura (pixel art) ---------- */
+.figgen-panel > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; min-height: 44px; padding: 0.25rem 0; }
+.figgen-panel > summary::-webkit-details-marker { display: none; }
+.figgen-panel > summary strong { color: var(--vino); font-size: 1.1rem; }
+.figgen-panel[open] > summary { margin-bottom: 0.75rem; }
+.figgen-body { margin-top: 0.9rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.figgen .seg { flex-wrap: wrap; }
+.fig-cats button { padding: 0.4rem 0.75rem; min-height: 38px; }
+.fig-scale { max-width: 22rem; }
+.fig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 0.5rem; max-height: 26rem; overflow: auto; padding: 0.1rem; }
+.fig-card { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.35rem; padding: 0.5rem 0.3rem; border: 1px solid var(--borde); border-radius: 10px; background: #fff; cursor: pointer; font: inherit; font-size: 0.85rem; color: var(--texto); min-height: 104px; }
+.fig-card:hover { border-color: var(--azul); box-shadow: 0 4px 12px rgb(31 78 137 / 0.12); }
+.thumb { image-rendering: pixelated; border: 1px solid var(--borde); background: #fff; }
+.fig-preview { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.fig-prompt { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.82rem; }
+.figgen textarea { width: 100%; font: inherit; padding: 0.6rem; border-radius: 10px; border: 1px solid var(--borde); resize: vertical; }

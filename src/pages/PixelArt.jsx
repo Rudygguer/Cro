@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import GaugePicker from '../components/GaugePicker.jsx'
 import PatternView from '../components/PatternView.jsx'
 import ImageImport from '../components/ImageImport.jsx'
+import FigureGenerator from '../components/FigureGenerator.jsx'
 import { generate } from '../engine/shapes.js'
 import { perCm } from '../engine/gauge.js'
 import { fmt } from '../engine/builder.js'
@@ -221,6 +222,11 @@ export default function PixelArt({ query }) {
     setZoom(1)
     setTimeout(() => document.querySelector('.pixel-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
   }
+  const useFigure = (d) => {
+    replace({ ...draft, w: d.w, h: d.h, cells: d.cells, colors: d.colors, name: d.name || draft.name })
+    setZoom(1)
+    setTimeout(() => document.querySelector('.pixel-editor')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+  }
   const onFile = (e) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -313,6 +319,11 @@ export default function PixelArt({ query }) {
           />
         </section>
       )}
+
+      <details className="panel figgen-panel">
+        <summary><strong>✨ Generar una figura</strong> <span className="hint">Busca en la biblioteca, escribe un texto o pídele el dibujo a una IA.</span></summary>
+        <FigureGenerator onUse={useFigure} />
+      </details>
 
       <div className="pixel-layout">
       <section className="panel pixel-main">

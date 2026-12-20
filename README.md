@@ -16,6 +16,7 @@ Página para generar patrones de crochet a la medida: eliges una figura, pones e
 - **Glosario** de puntos y guía para hacer una **muestra de tensión**.
 
 - **Pixel art:** dibuja en una cuadrícula o convierte una imagen. Te da las instrucciones fila por fila en **tapestry** (punto bajo) o diagonal por diagonal en **C2C** (esquina a esquina), con el tamaño final y los metros de cada color.
+- **Generar una figura (en Pixel art):** busca entre 69 figuras propias escribiendo lo que quieres (entiende sinónimos, plurales y diminutivos), escribe textos y nombres en letras de cuadritos, o copia un prompt listo para pegar en cualquier IA (Claude, ChatGPT, Gemini) y pega su respuesta para cargar el dibujo en el editor.
 - **Mosaico overlay:** dibuja en dos colores (o empieza con un ejemplo, o convierte una imagen). La página revisa las reglas del mosaico, marca en rojo lo que no se puede tejer y lo arregla con un botón. Da el gráfico con las X y el color de cada fila, las instrucciones fila por fila (con repeticiones), espejo, repetir motivo, colores por franjas, puntos de borde, modo zurdo, y calcula medidas, hilo por color y cuántas hebras quedan para flecos o borde. En **Aprende** hay una guía paso a paso.
 
 ## Tecnologías
