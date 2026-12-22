@@ -8,7 +8,6 @@ import Glossary from './pages/Glossary.jsx'
 import Learn from './pages/Learn.jsx'
 import PixelArt from './pages/PixelArt.jsx'
 import Mosaic from './pages/Mosaic.jsx'
-import Ropa from './pages/Ropa.jsx'
 import Account from './pages/Account.jsx'
 import { useCloud } from './cloud.js'
 
@@ -34,7 +33,6 @@ function route(hash) {
     case 'aprende': return { nav: 'aprende', el: <Learn /> }
     case 'graficos': return { nav: 'graficos', el: <PixelArt key={hash} query={query} /> }
     case 'mosaico': return { nav: 'mosaico', el: <Mosaic key={hash} query={query} /> }
-    case 'ropa': return { nav: 'ropa', el: <Ropa /> }
     case 'cuenta': return { nav: 'cuenta', el: <Account /> }
     default: return { nav: '', el: <div className="page"><p>Página no encontrada. <a href="#/">Ir al inicio</a></p></div> }
   }
@@ -45,7 +43,6 @@ const NAV = [
   ['crear', '#/crear', 'Crear'],
   ['graficos', '#/graficos', 'Pixel art'],
   ['mosaico', '#/mosaico', 'Mosaico'],
-  ['ropa', '#/ropa', 'Ropa'],
   ['patrones', '#/patrones', 'Mis patrones'],
   ['glosario', '#/glosario', 'Glosario'],
 ]
@@ -57,10 +54,6 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [hash])
-  // La pestaña Ropa tiene su propio fondo (gris carbón con dorado).
-  useEffect(() => {
-    document.documentElement.classList.toggle('tema-ropa', nav === 'ropa')
-  }, [nav])
   // Alto de la barra de arriba, para que el diagrama fijo quede justo debajo.
   const bar = useRef(null)
   useEffect(() => {
@@ -73,6 +66,7 @@ export default function App() {
   return (
     <>
       <header className="topbar" ref={bar}>
+        <a href="https://rudygguer.github.io/" className="home-btn" title="Volver a Mis apps">🏠 Mis apps</a>
         <a href="#/" className="brand">
           <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true">
             <circle cx="32" cy="32" r="24" fill="var(--vino)" />
